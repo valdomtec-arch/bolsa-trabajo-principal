@@ -38,6 +38,10 @@
         ::-webkit-scrollbar-track { background: #06101e; }
         ::-webkit-scrollbar-thumb { background: var(--primary-orange); border-radius: 4px; }
 
+        input[type="date"] {
+            color-scheme: dark;
+        }
+
         .btn-orange-glow {
             background: linear-gradient(135deg, #ff6600 0%, #e05500 100%);
             transition: all 0.2s ease;
@@ -61,9 +65,64 @@
             min-height: 44px;
             min-width: 44px;
         }
+
+        /* INDICADOR ESTILO COMENTARIO DE EXCEL EN NOMBRE */
+        .nombre-con-comentario {
+            position: relative;
+            padding-right: 10px;
+            cursor: help;
+            border-bottom: 1px dashed rgba(245, 158, 11, 0.65);
+        }
+        .nombre-con-comentario::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 0 7px 7px 0;
+            border-color: transparent #ef4444 transparent transparent;
+        }
+
+        /* BOTONES TOGGLE DE FECHA */
+        .chip-toggle-inactivo {
+            background: #06101e;
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            color: #cbd5e1;
+        }
+        .chip-toggle-inactivo:hover {
+            background: #15264a;
+            border-color: rgba(255, 102, 0, 0.5);
+            color: #ffffff;
+        }
+        .chip-toggle-activo {
+            background: linear-gradient(135deg, #ff6600 0%, #c2410c 100%);
+            border: 1px solid #fb923c;
+            color: #ffffff;
+            box-shadow: 0 0 14px -2px rgba(255, 102, 0, 0.55);
+        }
+        .chip-estatus-activo {
+            background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+            border: 1px solid #22d3ee;
+            color: #ffffff;
+            box-shadow: 0 0 12px -2px rgba(6, 182, 212, 0.5);
+        }
     </style>
 </head>
 <body class="p-2.5 sm:p-4 md:p-6 antialiased text-[14px]">
+
+    <!-- POPOVER FLOTANTE DINÁMICO ESTILO NOTA DE EXCEL -->
+    <div id="tooltipExcelComentario" class="hidden fixed z-[10000] pointer-events-none max-w-xs sm:max-w-sm bg-[#1e1b10] border-2 border-amber-400/90 text-amber-50 rounded-xl shadow-2xl shadow-black p-3 text-xs leading-snug transition-opacity duration-100">
+        <div class="flex items-center justify-between gap-2 border-b border-amber-500/30 pb-1.5 mb-1.5">
+            <span class="font-mono font-black text-[10px] uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <i class="fas fa-clipboard-list text-rose-400"></i> Pendientes / Observaciones del Expediente
+            </span>
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+        </div>
+        <div id="tooltipExcelTexto" class="text-slate-100 whitespace-pre-wrap break-words font-medium text-[12px]"></div>
+        <div id="tooltipExcelMeta" class="mt-2 pt-1 border-t border-amber-500/20 text-[10px] font-mono text-amber-300/80"></div>
+    </div>
 
     <!-- PANTALLA DE CARGA ZERO-TRUST -->
     <div id="loaderSeguridadSup" class="flex flex-col items-center justify-center min-h-[75vh] text-center p-6 max-w-md mx-auto my-auto space-y-3">
@@ -132,8 +191,8 @@
                 <button type="button" onclick="abrirModalGobernanza()" title="Gobernar semáforos de estatus y acceso al módulo M9 Freelance" class="bg-cyan-950/60 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-200 hover:text-white font-bold py-2 px-3 rounded-xl shadow flex items-center justify-center gap-1.5 text-xs transition touch-target">
                     <i class="fas fa-traffic-light text-cyan-400"></i> Gobernanza
                 </button>
-                <button type="button" onclick="archivarPasivos120h()" title="Mover candidatos declinantes (>120h) hacia M3.3 Histórico" class="bg-purple-900/60 hover:bg-purple-800 border border-purple-500/40 text-purple-200 hover:text-white font-bold py-2 px-3 rounded-xl shadow flex items-center justify-center gap-1.5 text-xs transition touch-target">
-                    <i class="fas fa-box-archive text-purple-400"></i> Archivar (>120h)
+                <button type="button" onclick="archivarPasivosCriticos()" title="Mover candidatos declinantes (>=14 días) hacia M3.3 Histórico" class="bg-purple-900/60 hover:bg-purple-800 border border-purple-500/40 text-purple-200 hover:text-white font-bold py-2 px-3 rounded-xl shadow flex items-center justify-center gap-1.5 text-xs transition touch-target">
+                    <i class="fas fa-box-archive text-purple-400"></i> Archivar (&gt;14d)
                 </button>
                 <button type="button" onclick="balancearCargaInteligente()" class="btn-orange-glow text-white font-bold py-2 px-3 rounded-xl shadow flex items-center justify-center gap-1.5 text-xs touch-target">
                     <i class="fas fa-scale-balanced"></i> Auto-Balancear
@@ -172,7 +231,7 @@
             </button>
         </div>
 
-        <!-- RADAR FINANCIERO HOMOLOGADO CON BÓVEDA M1 + TABULADOR M5 + M5.2 (CERO VALORES INVENTADOS) -->
+        <!-- RADAR FINANCIERO HOMOLOGADO CON BÓVEDA M1 + TABULADOR M5 + M5.2 (PERIODO CRÍTICO 14 DÍAS) -->
         <div id="radarFinancieroM3Sup" class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             <!-- 1. En Tránsito -->
             <div class="bg-gradient-to-r from-emerald-950/40 to-[#0b1329] border border-emerald-500/30 p-4 rounded-xl shadow flex items-center justify-between">
@@ -186,14 +245,14 @@
                 <div class="text-2xl text-emerald-500/30 pr-1"><i class="fas fa-vault"></i></div>
             </div>
 
-            <!-- 2. En Riesgo Crítico -->
+            <!-- 2. En Riesgo Crítico (>14 Días / 2 Semanas) -->
             <div class="bg-gradient-to-r from-rose-950/40 to-[#0b1329] border border-rose-500/40 p-4 rounded-xl shadow flex items-center justify-between">
                 <div class="space-y-1">
                     <span class="text-[11px] font-mono uppercase text-rose-400 font-black flex items-center gap-1.5">
-                        <i class="fas fa-triangle-exclamation animate-pulse"></i> Capital en Riesgo (>48h)
+                        <i class="fas fa-triangle-exclamation animate-pulse"></i> Capital en Riesgo (&gt;14 Días)
                     </span>
                     <div class="text-xl sm:text-2xl font-black text-rose-400 font-mono" id="txtCapitalEnRiesgo">$0.00 MXN</div>
-                    <p class="text-[11.5px] text-slate-400">Ingresos proyectados en peligro de abandono.</p>
+                    <p class="text-[11.5px] text-slate-400">Ingresos proyectados con rezago superior a 2 semanas.</p>
                 </div>
                 <div class="text-2xl text-rose-500/30 pr-1"><i class="fas fa-hand-holding-dollar"></i></div>
             </div>
@@ -211,39 +270,120 @@
             </div>
         </div>
 
-        <!-- FILTROS ESTRATÉGICOS -->
-        <div class="bg-[#0b1329] p-3.5 sm:p-4 rounded-xl border border-white/10 shadow-lg grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-                <label class="block text-[11px] font-mono uppercase text-cyan-400 mb-1 font-bold">
-                    <i class="fas fa-earth-americas me-1"></i> División Territorial
-                </label>
-                <select id="filtroDivision" onchange="alCambiarFiltroSupervision()" class="w-full bg-[#06101e] border border-white/10 text-white rounded-lg p-2 text-xs focus:outline-none focus:border-cyan-400 font-bold touch-target">
-                    <option value="TODAS">🌐 Todas las Divisiones</option>
-                    <option value="norte">División Norte</option>
-                    <option value="centro">División Centro</option>
-                    <option value="sur">División Sur</option>
-                </select>
+        <!-- MÉTRICAS OPERATIVAS POR FECHA Y PERIODO (HOMOLOGADO CON M3_AGENDA) -->
+        <details id="detailsMetricasPeriodoSup" class="bg-[#0b1329] p-3.5 sm:p-4 rounded-xl border border-white/10 shadow group">
+            <summary class="text-xs sm:text-sm font-bold text-slate-200 uppercase tracking-wider flex items-center justify-between cursor-pointer select-none">
+                <span class="flex items-center gap-2">
+                    <i class="fas fa-calendar-week text-[#ff6600]"></i> Métricas Operativas por Fecha y Periodo (Hoy / Semana / Quincena / Mes)
+                </span>
+                <span class="text-[11px] bg-orange-500/15 text-orange-400 px-2.5 py-0.5 rounded-full border border-orange-500/30 font-mono font-bold">Desplegar / Ocultar</span>
+            </summary>
+            <div class="pt-3 border-t border-white/10 mt-3 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+                    <span><i class="fas fa-circle-info text-cyan-400 me-1"></i> Cortes calculados sobre la fecha de alta registrada en cada estatus dentro de la fuerza supervisada.</span>
+                    <span id="txtRangoPeriodoMetricasSup" class="text-amber-300 font-bold">Evaluando rangos...</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="gridMetricasFechaPeriodoSup">
+                    <!-- Renderizado dinámicamente -->
+                </div>
             </div>
-            <div>
-                <label class="block text-[11px] font-mono uppercase text-orange-400 mb-1 font-bold">
-                    <i class="fas fa-building me-1"></i> Empresa Cliente
-                </label>
-                <select id="filtroEmpresa" onchange="alCambiarFiltroSupervision()" class="w-full bg-[#06101e] border border-white/10 text-white rounded-lg p-2 text-xs focus:outline-none focus:border-orange-400 font-bold touch-target">
-                    <option value="TODAS">-- Todas las Empresas --</option>
-                    <option value="SIN_EMPRESA">⚠️ Sin Empresa / Por Asignar</option>
-                </select>
+        </details>
+
+        <!-- FILTROS ESTRATÉGICOS + FILTROS TEMPORALES GENERALES Y POR ESTATUS (TOGGLE POR CLIC) -->
+        <div class="bg-[#0b1329] p-3.5 sm:p-4 rounded-xl border border-white/10 shadow-lg space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-[11px] font-mono uppercase text-cyan-400 mb-1 font-bold">
+                        <i class="fas fa-earth-americas me-1"></i> División Territorial
+                    </label>
+                    <select id="filtroDivision" onchange="alCambiarFiltroSupervision()" class="w-full bg-[#06101e] border border-white/10 text-white rounded-lg p-2 text-xs focus:outline-none focus:border-cyan-400 font-bold touch-target">
+                        <option value="TODAS">🌐 Todas las Divisiones</option>
+                        <option value="norte">División Norte</option>
+                        <option value="centro">División Centro</option>
+                        <option value="sur">División Sur</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-mono uppercase text-orange-400 mb-1 font-bold">
+                        <i class="fas fa-building me-1"></i> Empresa Cliente
+                    </label>
+                    <select id="filtroEmpresa" onchange="alCambiarFiltroSupervision()" class="w-full bg-[#06101e] border border-white/10 text-white rounded-lg p-2 text-xs focus:outline-none focus:border-orange-400 font-bold touch-target">
+                        <option value="TODAS">-- Todas las Empresas --</option>
+                        <option value="SIN_EMPRESA">⚠️ Sin Empresa / Por Asignar</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-mono uppercase text-amber-400 mb-1 font-bold">
+                        <i class="fas fa-map-location-dot me-1"></i> Municipio / Origen de Transporte
+                    </label>
+                    <select id="filtroMunicipio" onchange="alCambiarFiltroSupervision()" class="w-full bg-[#06101e] border border-white/10 text-white rounded-lg p-2 text-xs focus:outline-none focus:border-amber-400 font-bold touch-target">
+                        <option value="TODOS">📍 Todos los Orígenes / Rutas</option>
+                    </select>
+                </div>
             </div>
-            <div>
-                <label class="block text-[11px] font-mono uppercase text-amber-400 mb-1 font-bold">
-                    <i class="fas fa-map-location-dot me-1"></i> Municipio / Origen de Transporte
-                </label>
-                <select id="filtroMunicipio" onchange="alCambiarFiltroSupervision()" class="w-full bg-[#06101e] border border-white/10 text-white rounded-lg p-2 text-xs focus:outline-none focus:border-amber-400 font-bold touch-target">
-                    <option value="TODOS">📍 Todos los Orígenes / Rutas</option>
-                </select>
+
+            <!-- BARRA DE FILTROS DE FECHA GENERALES Y POR ESTATUS INDEPENDIENTE -->
+            <div class="bg-[#06101e]/90 p-3 rounded-xl border border-white/10 space-y-2.5">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                    <span class="text-[11px] font-mono uppercase text-cyan-400 font-bold flex items-center gap-1.5">
+                        <i class="fas fa-calendar-days"></i> Filtro Temporal General (Clic para activar / desactivar):
+                    </span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="btnSupFechaModo_HOY" onclick="toggleFiltroTemporalGeneralSup('HOY')" class="chip-toggle-inactivo px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1">
+                            <i class="fas fa-calendar-day text-[10px]"></i> Hoy
+                        </button>
+                        <button type="button" id="btnSupFechaModo_AYER" onclick="toggleFiltroTemporalGeneralSup('AYER')" class="chip-toggle-inactivo px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1">
+                            <i class="fas fa-clock-rotate-left text-[10px]"></i> Ayer
+                        </button>
+                        <button type="button" id="btnSupFechaModo_DIA_ESPECIFICO" onclick="toggleFiltroTemporalGeneralSup('DIA_ESPECIFICO')" class="chip-toggle-inactivo px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1">
+                            <i class="fas fa-calendar-check text-[10px]"></i> Día Específico
+                        </button>
+                        <button type="button" id="btnSupFechaModo_SEMANA" onclick="toggleFiltroTemporalGeneralSup('SEMANA')" class="chip-toggle-inactivo px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1">
+                            <i class="fas fa-calendar-week text-[10px]"></i> Esta Semana
+                        </button>
+                        <button type="button" id="btnSupFechaModo_QUINCENA" onclick="toggleFiltroTemporalGeneralSup('QUINCENA')" class="chip-toggle-inactivo px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1">
+                            <i class="fas fa-calendar-alt text-[10px]"></i> Quincena Actual
+                        </button>
+                        <button type="button" id="btnSupFechaModo_PERIODO" onclick="toggleFiltroTemporalGeneralSup('PERIODO')" class="chip-toggle-inactivo px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1">
+                            <i class="fas fa-arrows-left-right text-[10px]"></i> Periodo (Rango)
+                        </button>
+                        <button type="button" id="btnSupLimpiarFiltrosFecha" onclick="limpiarTodosFiltrosFechaSup()" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition flex items-center gap-1">
+                            <i class="fas fa-xmark"></i> Limpiar Fechas
+                        </button>
+                    </div>
+                </div>
+
+                <!-- INPUTS DINÁMICOS PARA DÍA ESPECÍFICO O PERIODO -->
+                <div id="contenedorSupInputsFechaGeneral" class="hidden pt-2 border-t border-white/10 flex flex-wrap items-center gap-3 text-xs font-mono">
+                    <div id="boxSupInputDiaEspecifico" class="hidden flex items-center gap-2">
+                        <label for="inputSupFechaDiaEspecifico" class="text-slate-300 font-bold">Fecha Exacta:</label>
+                        <input type="date" id="inputSupFechaDiaEspecifico" onchange="alCambiarFiltroSupervision()" class="bg-[#0b1329] border border-orange-500/50 text-white rounded-lg px-2.5 py-1 text-xs font-mono">
+                    </div>
+                    <div id="boxSupInputPeriodoRango" class="hidden flex flex-wrap items-center gap-2">
+                        <label for="inputSupFechaPeriodoInicio" class="text-slate-300 font-bold">Desde:</label>
+                        <input type="date" id="inputSupFechaPeriodoInicio" onchange="alCambiarFiltroSupervision()" class="bg-[#0b1329] border border-orange-500/50 text-white rounded-lg px-2.5 py-1 text-xs font-mono">
+                        <label for="inputSupFechaPeriodoFin" class="text-slate-300 font-bold">Hasta:</label>
+                        <input type="date" id="inputSupFechaPeriodoFin" onchange="alCambiarFiltroSupervision()" class="bg-[#0b1329] border border-orange-500/50 text-white rounded-lg px-2.5 py-1 text-xs font-mono">
+                    </div>
+                    <span id="txtSupResumenFiltroTemporalActivo" class="text-amber-300 font-bold"></span>
+                </div>
+
+                <!-- FILTRO INDEPENDIENTE ESTATUS POR ESTATUS -->
+                <div class="pt-2 border-t border-white/10 space-y-1.5">
+                    <div class="flex items-center justify-between flex-wrap gap-1">
+                        <span class="text-[11px] font-mono uppercase text-amber-400 font-bold flex items-center gap-1.5">
+                            <i class="fas fa-tags"></i> Filtro Independiente por Estatus (Clic para activar / desactivar — Evalúa fecha de alta en ese estatus):
+                        </span>
+                        <span id="txtSupEstatusFiltroInfo" class="text-[10.5px] font-mono text-slate-400">Ningún estatus anclado (mostrando todos)</span>
+                    </div>
+                    <div id="contenedorSupChipsEstatus" class="flex flex-wrap gap-1.5">
+                        <!-- Chips generados dinámicamente -->
+                    </div>
+                </div>
             </div>
         </div>
 
-        <!-- TARJETAS DE SALUD OPERATIVA (KPIS) -->
+        <!-- TARJETAS DE SALUD OPERATIVA (KPIS - PERIODO CRÍTICO 2 SEMANAS / 14 DÍAS) -->
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
             <div class="bg-[#0b1329] p-3 rounded-xl border border-blue-900/40 shadow">
                 <span class="text-[10px] font-mono uppercase text-slate-400 font-bold block">Cartera Total</span>
@@ -266,14 +406,14 @@
                 <span class="text-[10px] text-rose-500" id="kpiPctMedico">0% Descarte</span>
             </div>
             <div class="bg-[#0b1329] p-3 rounded-xl border border-emerald-500/30 shadow">
-                <span class="text-[10px] font-mono uppercase text-emerald-400 font-bold block">SLA Al Día (&lt;24h)</span>
+                <span class="text-[10px] font-mono uppercase text-emerald-400 font-bold block">SLA Al Día (&le;7d)</span>
                 <div class="text-lg sm:text-xl font-black text-emerald-400 font-mono mt-0.5" id="kpiAlDia">0</div>
-                <span class="text-[10px] text-slate-500">Atención ágil</span>
+                <span class="text-[10px] text-slate-500">Primera semana</span>
             </div>
             <div class="bg-[#0b1329] p-3 rounded-xl border border-red-500/40 shadow">
-                <span class="text-[10px] font-mono uppercase text-red-400 font-bold block">Rezago Crítico (&gt;48h)</span>
+                <span class="text-[10px] font-mono uppercase text-red-400 font-bold block">Rezago Crítico (&gt;14d)</span>
                 <div class="text-lg sm:text-xl font-black text-red-400 font-mono mt-0.5" id="kpiCriticos">0</div>
-                <span class="text-[10px] text-slate-500">Candidatos en riesgo</span>
+                <span class="text-[10px] text-slate-500">Supera 2 semanas</span>
             </div>
         </div>
 
@@ -308,7 +448,7 @@
                                 <th class="p-2.5">Teléfono</th>
                                 <th class="p-2.5">Empresa / Vacante / Ruta</th>
                                 <th class="p-2.5">Asesor Asignado</th>
-                                <th class="p-2.5">Estatus & Fecha Contrato</th>
+                                <th class="p-2.5">Estatus & Fechas Operativas</th>
                                 <th class="p-2.5 text-center">Acciones WhatsApp / Acuse</th>
                             </tr>
                         </thead>
@@ -333,7 +473,7 @@
 
             <div class="lg:col-span-2 bg-[#0b1329] p-3.5 rounded-xl border border-white/10 flex flex-col items-center">
                 <h3 class="text-xs font-bold text-slate-300 mb-2 uppercase tracking-wider flex items-center gap-2">
-                    <i class="fas fa-chart-bar text-[#ff6600]"></i> Rendimiento y Rezago por Reclutador (SLA)
+                    <i class="fas fa-chart-bar text-[#ff6600]"></i> Rendimiento y Rezago por Reclutador (Ventana 14 Días)
                 </h3>
                 <div class="w-full h-44 flex justify-center">
                     <canvas id="chartCargaBarras"></canvas>
@@ -371,7 +511,7 @@
                             <th class="p-3 text-center">Calidad Datos</th>
                             <th class="p-3 text-center">Pre-Filtro Clínico</th>
                             <th class="p-3 text-center">Pre-Filtro Entrevista</th>
-                            <th class="p-3 text-center">SLA (&lt;24h / 24-48h / &gt;48h)</th>
+                            <th class="p-3 text-center">SLA (&le;7d / 8-14d / &gt;14d)</th>
                             <th class="p-3 text-center">Efectividad</th>
                             <th class="p-3 text-center">Gestión & Acciones</th>
                         </tr>
@@ -515,7 +655,7 @@
                 <div>
                     <label class="block text-[10px] font-mono text-orange-400 uppercase mb-1 font-bold">Criterio de Transferencia</label>
                     <select id="rescateFiltroTipo" class="w-full bg-[#15264a] border border-white/10 text-white rounded-lg p-2 focus:outline-none focus:border-orange-500 font-bold text-xs">
-                        <option value="CRITICOS">Solo candidatos en riesgo crítico (>48 horas)</option>
+                        <option value="CRITICOS">Solo candidatos en riesgo crítico (&gt;14 días / 2 semanas)</option>
                         <option value="TODOS_ACTIVOS">Toda la cartera activa en proceso</option>
                     </select>
                 </div>
@@ -557,6 +697,10 @@
 
         let gatewayActivoConfig = { habilitado: false, endpoint: "", apiKey: "" };
 
+        // PERIODO CRÍTICO GLOBAL: 2 SEMANAS (14 DÍAS = 336 HORAS)
+        const HORAS_PREVENTIVO_SLA = 168; // 7 días (1 semana)
+        const HORAS_CRITICO_SLA = 336;    // 14 días (2 semanas)
+
         let usuarioSesion = null;
         let catalogoUsuarios = {};
         let catalogoRoles = {};
@@ -569,6 +713,10 @@
         let escuchasIniciadas = false;
 
         let mapaEmpresasCanonico = {};
+
+        // ESTADO DE FILTROS TEMPORALES Y POR ESTATUS (TOGGLE POR CLIC)
+        let modoTemporalGeneralSup = null; // null | 'HOY' | 'AYER' | 'DIA_ESPECIFICO' | 'SEMANA' | 'QUINCENA' | 'PERIODO'
+        let estatusTemporalSeleccionadoSup = null;
 
         let chartEstatusInstance = null;
         let chartCargaInstance = null;
@@ -622,10 +770,177 @@
                 .replace(/'/g, '&#39;');
         }
 
+        function formatearFechaLocal(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function obtenerFechaHoyStr() {
+            return formatearFechaLocal(new Date());
+        }
+
+        function obtenerFechaHaceDiasStr(dias) {
+            const d = new Date();
+            d.setDate(d.getDate() - dias);
+            return formatearFechaLocal(d);
+        }
+
+        function obtenerRangoSemanaActual() {
+            const hoy = new Date();
+            const diaSemana = hoy.getDay();
+            const diffLunes = (diaSemana === 0) ? -6 : (1 - diaSemana);
+            const lunes = new Date(hoy);
+            lunes.setDate(hoy.getDate() + diffLunes);
+            const domingo = new Date(lunes);
+            domingo.setDate(lunes.getDate() + 6);
+            return {
+                inicio: formatearFechaLocal(lunes),
+                fin: formatearFechaLocal(domingo)
+            };
+        }
+
+        function obtenerRangoQuincenaActual() {
+            const hoy = new Date();
+            const anio = hoy.getFullYear();
+            const mes = hoy.getMonth();
+            const dia = hoy.getDate();
+            if (dia <= 15) {
+                return {
+                    inicio: formatearFechaLocal(new Date(anio, mes, 1)),
+                    fin: formatearFechaLocal(new Date(anio, mes, 15))
+                };
+            } else {
+                return {
+                    inicio: formatearFechaLocal(new Date(anio, mes, 16)),
+                    fin: formatearFechaLocal(new Date(anio, mes + 1, 0))
+                };
+            }
+        }
+
+        function obtenerRangoMesActual() {
+            const hoy = new Date();
+            const anio = hoy.getFullYear();
+            const mes = hoy.getMonth();
+            return {
+                inicio: formatearFechaLocal(new Date(anio, mes, 1)),
+                fin: formatearFechaLocal(new Date(anio, mes + 1, 0))
+            };
+        }
+
         function sanitizarKey(str) {
             return (str || "").toString().toLowerCase().trim()
                 .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
                 .replace(/[^a-z0-9]/g, "");
+        }
+
+        // =========================================================================
+        // RESOLUCIÓN DE FECHA DE ALTA INDEPENDIENTE POR CADA ESTATUS
+        // =========================================================================
+        function obtenerFechaAltaPorEstatus(postulante, estatusObjetivo) {
+            if (!postulante) return "";
+            const est = normalizarEstatus(estatusObjetivo);
+            const keyEstatus = sanitizarKey(est);
+
+            if (postulante.historialFechasEstatus && typeof postulante.historialFechasEstatus === 'object') {
+                const fHist = postulante.historialFechasEstatus[keyEstatus] || postulante.historialFechasEstatus[est];
+                const fHistLim = extraerFechaEstandar(fHist);
+                if (fHistLim) return fHistLim;
+            }
+
+            if (est === "Postulado") return extraerFechaEstandar(postulante.fechaRegistro);
+            if (est === "Contratado") return extraerFechaEstandar(postulante.fechaContratacion);
+            if (est === "Trabajando") return extraerFechaEstandar(postulante.fechaTrabajando);
+            if (est === "Entrevista") {
+                return extraerFechaEstandar(postulante.fechaAltaEntrevista || postulante.fechaEntrevista || postulante.diaEntrevista);
+            }
+
+            const estatusActualCand = normalizarEstatus(postulante.estatus || postulante.status);
+            if (estatusActualCand === est) {
+                return extraerFechaEstandar(postulante.ultimaActualizacion || postulante.fechaRegistro);
+            }
+            return "";
+        }
+
+        function obtenerTodasFechasOperativasCandidato(postulante) {
+            const fechas = new Set();
+            if (!postulante) return fechas;
+
+            [
+                postulante.fechaRegistro,
+                postulante.fechaEntrevista,
+                postulante.diaEntrevista,
+                postulante.fechaContratacion,
+                postulante.fechaTrabajando,
+                postulante.ultimaActualizacion
+            ].forEach(f => {
+                const limpio = extraerFechaEstandar(f);
+                if (limpio) fechas.add(limpio);
+            });
+
+            if (postulante.historialFechasEstatus && typeof postulante.historialFechasEstatus === 'object') {
+                Object.values(postulante.historialFechasEstatus).forEach(f => {
+                    const limpio = extraerFechaEstandar(f);
+                    if (limpio) fechas.add(limpio);
+                });
+            }
+            return fechas;
+        }
+
+        function fechaCoincideConFiltroTemporalSup(fechaStr) {
+            if (!modoTemporalGeneralSup) return true;
+            if (!fechaStr) return false;
+
+            const hoyStr = obtenerFechaHoyStr();
+            const ayerStr = obtenerFechaHaceDiasStr(1);
+
+            if (modoTemporalGeneralSup === 'HOY') return fechaStr === hoyStr;
+            if (modoTemporalGeneralSup === 'AYER') return fechaStr === ayerStr;
+            if (modoTemporalGeneralSup === 'DIA_ESPECIFICO') {
+                const diaSel = document.getElementById("inputSupFechaDiaEspecifico")?.value || "";
+                return !diaSel || fechaStr === diaSel;
+            }
+            if (modoTemporalGeneralSup === 'SEMANA') {
+                const { inicio, fin } = obtenerRangoSemanaActual();
+                return fechaStr >= inicio && fechaStr <= fin;
+            }
+            if (modoTemporalGeneralSup === 'QUINCENA') {
+                const { inicio, fin } = obtenerRangoQuincenaActual();
+                return fechaStr >= inicio && fechaStr <= fin;
+            }
+            if (modoTemporalGeneralSup === 'PERIODO') {
+                const ini = document.getElementById("inputSupFechaPeriodoInicio")?.value || "";
+                const fin = document.getElementById("inputSupFechaPeriodoFin")?.value || "";
+                if (ini && fin) return fechaStr >= ini && fechaStr <= fin;
+                if (ini) return fechaStr >= ini;
+                if (fin) return fechaStr <= fin;
+                return true;
+            }
+            return true;
+        }
+
+        function cumpleFiltrosTemporalesYEstatusSup(postulante) {
+            if (!postulante) return false;
+            const estatus = normalizarEstatus(postulante.estatus || postulante.status);
+
+            if (estatusTemporalSeleccionadoSup) {
+                const fechaAltaEstatus = obtenerFechaAltaPorEstatus(postulante, estatusTemporalSeleccionadoSup);
+                const tieneEseEstatusOFecha = (estatus === estatusTemporalSeleccionadoSup) || Boolean(fechaAltaEstatus);
+                if (!tieneEseEstatusOFecha) return false;
+
+                if (modoTemporalGeneralSup) {
+                    if (!fechaAltaEstatus || !fechaCoincideConFiltroTemporalSup(fechaAltaEstatus)) return false;
+                }
+            } else if (modoTemporalGeneralSup) {
+                const fechasCand = obtenerTodasFechasOperativasCandidato(postulante);
+                let algunaCoincide = false;
+                for (const f of fechasCand) {
+                    if (fechaCoincideConFiltroTemporalSup(f)) {
+                        algunaCoincide = true;
+                        break;
+                    }
+                }
+                if (!algunaCoincide) return false;
+            }
+            return true;
         }
 
         // =========================================================================
@@ -849,6 +1164,230 @@
             return `${loc.origin}${basePath}acuse.html?id=${encodeURIComponent(candidatoId)}`;
         }
 
+        // =========================================================================
+        // TOOLTIP DINÁMICO TIPO EXCEL PARA COMENTARIOS / FALTANTES
+        // =========================================================================
+        function mostrarTooltipExcel(event, candidatoId) {
+            const p = todosPostulantes[candidatoId];
+            if (!p || !p.comentariosFaltantes || !p.comentariosFaltantes.trim()) return;
+
+            const tooltip = document.getElementById("tooltipExcelComentario");
+            const txtEl = document.getElementById("tooltipExcelTexto");
+            const metaEl = document.getElementById("tooltipExcelMeta");
+
+            txtEl.textContent = p.comentariosFaltantes.trim();
+            const autor = p.comentariosActualizadoPor || "";
+            const fecha = p.comentariosFechaActualizacion ? extraerFechaEstandar(p.comentariosFechaActualizacion) : "";
+            metaEl.textContent = (autor || fecha)
+                ? `Última nota: ${autor}${fecha ? ` • ${fecha}` : ''}`
+                : "Nota de seguimiento del expediente";
+
+            tooltip.classList.remove("hidden");
+            posicionarTooltipExcel(event);
+        }
+
+        function posicionarTooltipExcel(event) {
+            const tooltip = document.getElementById("tooltipExcelComentario");
+            if (!tooltip || tooltip.classList.contains("hidden")) return;
+
+            const margen = 14;
+            const rect = tooltip.getBoundingClientRect();
+            let left = event.clientX + margen;
+            let top = event.clientY + margen;
+
+            if (left + rect.width > window.innerWidth - 10) {
+                left = Math.max(10, event.clientX - rect.width - margen);
+            }
+            if (top + rect.height > window.innerHeight - 10) {
+                top = Math.max(10, event.clientY - rect.height - margen);
+            }
+
+            tooltip.style.left = `${left}px`;
+            tooltip.style.top = `${top}px`;
+        }
+
+        function ocultarTooltipExcel() {
+            const tooltip = document.getElementById("tooltipExcelComentario");
+            if (tooltip) tooltip.classList.add("hidden");
+        }
+
+        // =========================================================================
+        // FILTROS DE FECHA Y ESTATUS INDEPENDIENTES (TOGGLE POR CLIC)
+        // =========================================================================
+        function renderizarChipsEstatusSup() {
+            const contenedor = document.getElementById("contenedorSupChipsEstatus");
+            if (!contenedor) return;
+
+            contenedor.innerHTML = LISTA_ESTATUS_CATALOGO.map(e => {
+                const activo = (estatusTemporalSeleccionadoSup === e.id);
+                const clase = activo ? "chip-estatus-activo" : "chip-toggle-inactivo";
+                return `
+                    <button type="button"
+                            onclick="toggleFiltroEstatusIndependienteSup('${escapeHtml(e.id)}')"
+                            class="${clase} px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition flex items-center gap-1">
+                        <span>${escapeHtml(e.nombre)}</span>
+                        ${activo ? '<i class="fas fa-check-circle text-[10px] ml-0.5"></i>' : ''}
+                    </button>
+                `;
+            }).join("");
+
+            const txtInfo = document.getElementById("txtSupEstatusFiltroInfo");
+            if (txtInfo) {
+                if (estatusTemporalSeleccionadoSup) {
+                    txtInfo.innerHTML = `Anclado a estatus: <strong class="text-cyan-300">${escapeHtml(estatusTemporalSeleccionadoSup)}</strong> (fecha de alta en ese estatus)`;
+                } else {
+                    txtInfo.textContent = "Ningún estatus anclado (mostrando todos)";
+                }
+            }
+        }
+
+        function toggleFiltroEstatusIndependienteSup(estatusId) {
+            estatusTemporalSeleccionadoSup = (estatusTemporalSeleccionadoSup === estatusId) ? null : estatusId;
+            actualizarUIFiltrosTemporalesSup();
+            alCambiarFiltroSupervision();
+        }
+
+        function toggleFiltroTemporalGeneralSup(modo) {
+            if (modoTemporalGeneralSup === modo) {
+                modoTemporalGeneralSup = null;
+            } else {
+                modoTemporalGeneralSup = modo;
+                const hoyStr = obtenerFechaHoyStr();
+                if (modo === 'DIA_ESPECIFICO') {
+                    const inp = document.getElementById("inputSupFechaDiaEspecifico");
+                    if (inp && !inp.value) inp.value = hoyStr;
+                } else if (modo === 'PERIODO') {
+                    const inpIni = document.getElementById("inputSupFechaPeriodoInicio");
+                    const inpFin = document.getElementById("inputSupFechaPeriodoFin");
+                    if (inpIni && !inpIni.value) inpIni.value = obtenerFechaHaceDiasStr(7);
+                    if (inpFin && !inpFin.value) inpFin.value = hoyStr;
+                }
+            }
+            actualizarUIFiltrosTemporalesSup();
+            alCambiarFiltroSupervision();
+        }
+
+        function limpiarTodosFiltrosFechaSup() {
+            modoTemporalGeneralSup = null;
+            estatusTemporalSeleccionadoSup = null;
+            actualizarUIFiltrosTemporalesSup();
+            alCambiarFiltroSupervision();
+        }
+
+        function actualizarUIFiltrosTemporalesSup() {
+            const modos = ['HOY', 'AYER', 'DIA_ESPECIFICO', 'SEMANA', 'QUINCENA', 'PERIODO'];
+            modos.forEach(m => {
+                const btn = document.getElementById(`btnSupFechaModo_${m}`);
+                if (!btn) return;
+                btn.className = (modoTemporalGeneralSup === m)
+                    ? "chip-toggle-activo px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1"
+                    : "chip-toggle-inactivo px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition flex items-center gap-1";
+            });
+
+            const contInputs = document.getElementById("contenedorSupInputsFechaGeneral");
+            const boxDia = document.getElementById("boxSupInputDiaEspecifico");
+            const boxPeriodo = document.getElementById("boxSupInputPeriodoRango");
+            const txtResumen = document.getElementById("txtSupResumenFiltroTemporalActivo");
+            const btnLimpiar = document.getElementById("btnSupLimpiarFiltrosFecha");
+
+            if (modoTemporalGeneralSup || estatusTemporalSeleccionadoSup) {
+                btnLimpiar?.classList.remove("hidden");
+            } else {
+                btnLimpiar?.classList.add("hidden");
+            }
+
+            if (modoTemporalGeneralSup) {
+                contInputs?.classList.remove("hidden");
+                boxDia?.classList.toggle("hidden", modoTemporalGeneralSup !== 'DIA_ESPECIFICO');
+                boxPeriodo?.classList.toggle("hidden", modoTemporalGeneralSup !== 'PERIODO');
+
+                if (txtResumen) {
+                    if (modoTemporalGeneralSup === 'HOY') txtResumen.textContent = `Rango activo: Hoy (${obtenerFechaHoyStr()})`;
+                    else if (modoTemporalGeneralSup === 'AYER') txtResumen.textContent = `Rango activo: Ayer (${obtenerFechaHaceDiasStr(1)})`;
+                    else if (modoTemporalGeneralSup === 'SEMANA') {
+                        const s = obtenerRangoSemanaActual();
+                        txtResumen.textContent = `Semana actual: ${s.inicio} al ${s.fin}`;
+                    } else if (modoTemporalGeneralSup === 'QUINCENA') {
+                        const q = obtenerRangoQuincenaActual();
+                        txtResumen.textContent = `Quincena actual: ${q.inicio} al ${q.fin}`;
+                    } else if (modoTemporalGeneralSup === 'DIA_ESPECIFICO') {
+                        txtResumen.textContent = `Filtrando por día exacto seleccionado`;
+                    } else if (modoTemporalGeneralSup === 'PERIODO') {
+                        txtResumen.textContent = `Filtrando por periodo personalizado`;
+                    }
+                }
+            } else {
+                contInputs?.classList.add("hidden");
+                boxDia?.classList.add("hidden");
+                boxPeriodo?.classList.add("hidden");
+                if (txtResumen) txtResumen.textContent = "";
+            }
+
+            renderizarChipsEstatusSup();
+        }
+
+        function actualizarPanelMetricasFechaPeriodoSup(candidatosSupervisados) {
+            const grid = document.getElementById("gridMetricasFechaPeriodoSup");
+            const txtRango = document.getElementById("txtRangoPeriodoMetricasSup");
+            if (!grid) return;
+
+            const hoyStr = obtenerFechaHoyStr();
+            const sem = obtenerRangoSemanaActual();
+            const quin = obtenerRangoQuincenaActual();
+            const mes = obtenerRangoMesActual();
+
+            if (txtRango) {
+                txtRango.textContent = `Hoy: ${hoyStr} | Sem: ${sem.inicio}→${sem.fin} | Quin: ${quin.inicio}→${quin.fin}`;
+            }
+
+            const bloques = [
+                { titulo: "📅 Hoy", sub: hoyStr, border: "border-cyan-500/30", accent: "text-cyan-300", check: (f) => f === hoyStr },
+                { titulo: "📆 Esta Semana", sub: `${sem.inicio} al ${sem.fin}`, border: "border-amber-500/30", accent: "text-amber-300", check: (f) => f >= sem.inicio && f <= sem.fin },
+                { titulo: "🗓️ Quincena Actual", sub: `${quin.inicio} al ${quin.fin}`, border: "border-emerald-500/30", accent: "text-emerald-300", check: (f) => f >= quin.inicio && f <= quin.fin },
+                { titulo: "📊 Mes Corriente", sub: `${mes.inicio} al ${mes.fin}`, border: "border-purple-500/30", accent: "text-purple-300", check: (f) => f >= mes.inicio && f <= mes.fin }
+            ];
+
+            grid.innerHTML = bloques.map(b => {
+                let post = 0, ent = 0, ind = 0, cont = 0, trab = 0, term = 0, desc = 0;
+
+                candidatosSupervisados.forEach(p => {
+                    const fPost = obtenerFechaAltaPorEstatus(p, "Postulado");
+                    const fEnt = obtenerFechaAltaPorEstatus(p, "Entrevista");
+                    const fInd = obtenerFechaAltaPorEstatus(p, "Inducción");
+                    const fCont = obtenerFechaAltaPorEstatus(p, "Contratado");
+                    const fTrab = obtenerFechaAltaPorEstatus(p, "Trabajando");
+                    const fTerm = obtenerFechaAltaPorEstatus(p, "Proceso Terminado");
+                    const fDesc = obtenerFechaAltaPorEstatus(p, "Declinante") || obtenerFechaAltaPorEstatus(p, "No Apto Medico") || obtenerFechaAltaPorEstatus(p, "No Apto Entrevista");
+
+                    if (fPost && b.check(fPost)) post++;
+                    if (fEnt && b.check(fEnt)) ent++;
+                    if (fInd && b.check(fInd)) ind++;
+                    if (fCont && b.check(fCont)) cont++;
+                    if (fTrab && b.check(fTrab)) trab++;
+                    if (fTerm && b.check(fTerm)) term++;
+                    if (fDesc && b.check(fDesc)) desc++;
+                });
+
+                return `
+                    <div class="bg-[#06101e] p-3 rounded-xl border ${b.border} space-y-2">
+                        <div class="border-b border-white/10 pb-1.5">
+                            <div class="text-xs font-mono font-black ${b.accent} uppercase">${b.titulo}</div>
+                            <div class="text-[10px] font-mono text-slate-400">${b.sub}</div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] font-mono">
+                            <div class="flex justify-between"><span class="text-slate-400">Postulados:</span><strong class="text-white">${post}</strong></div>
+                            <div class="flex justify-between"><span class="text-slate-400">Entrevistas:</span><strong class="text-amber-300">${ent}</strong></div>
+                            <div class="flex justify-between"><span class="text-slate-400">Inducción:</span><strong class="text-cyan-300">${ind}</strong></div>
+                            <div class="flex justify-between"><span class="text-slate-400">Contratados:</span><strong class="text-emerald-400">${cont}</strong></div>
+                            <div class="flex justify-between"><span class="text-slate-400">Trabajando:</span><strong class="text-cyan-400">${trab}</strong></div>
+                            <div class="flex justify-between"><span class="text-slate-400">Terminados:</span><strong class="text-emerald-300">${term}</strong></div>
+                            <div class="flex justify-between col-span-2 pt-1 border-t border-white/10"><span class="text-slate-500">Descartes:</span><strong class="text-rose-400">${desc}</strong></div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
         function bloquearAccesoSupervisor(motivo) {
             const loader = document.getElementById("loaderSeguridadSup");
             const candado = document.getElementById("candadoSeguridadM3Sup");
@@ -867,7 +1406,7 @@
         window.alCambiarFiltroSupervision = alCambiarFiltroSupervision;
         window.notificarPorWhatsAppYLog = notificarPorWhatsAppYLog;
         window.enviarAcusePorWhatsApp = enviarAcusePorWhatsApp;
-        window.archivarPasivos120h = archivarPasivos120h;
+        window.archivarPasivosCriticos = archivarPasivosCriticos;
         window.abrirModalGobernanza = abrirModalGobernanza;
         window.cerrarModalGobernanza = cerrarModalGobernanza;
         window.guardarGobernanzaEstatus = guardarGobernanzaEstatus;
@@ -878,8 +1417,15 @@
         window.cerrarModalAuditoriaDuplicidades = cerrarModalAuditoriaDuplicidades;
         window.dictaminarConfirmarDuplicado = dictaminarConfirmarDuplicado;
         window.dictaminarNoEsDuplicadoYAsignar = dictaminarNoEsDuplicadoYAsignar;
+        window.toggleFiltroTemporalGeneralSup = toggleFiltroTemporalGeneralSup;
+        window.toggleFiltroEstatusIndependienteSup = toggleFiltroEstatusIndependienteSup;
+        window.limpiarTodosFiltrosFechaSup = limpiarTodosFiltrosFechaSup;
+        window.mostrarTooltipExcel = mostrarTooltipExcel;
+        window.posicionarTooltipExcel = posicionarTooltipExcel;
+        window.ocultarTooltipExcel = ocultarTooltipExcel;
 
         document.addEventListener("DOMContentLoaded", () => {
+            actualizarUIFiltrosTemporalesSup();
             validarAccesoJerarquico();
         });
 
@@ -959,7 +1505,7 @@
             if (matchIso) return `${matchIso[1]}-${matchIso[2].padStart(2, '0')}-${matchIso[3].padStart(2, '0')}`;
             const d = new Date(str);
             if (!isNaN(d.getTime())) {
-                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                return formatearFechaLocal(d);
             }
             return "";
         }
@@ -1601,7 +2147,7 @@
             try {
                 const updates = {};
                 const ahoraIso = new Date().toISOString();
-                const hoyStr = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+                const hoyStr = obtenerFechaHoyStr();
                 let secIdFinal = conflicto.secundario.id;
                 const esRegistroExistente = Boolean(secIdFinal && todosPostulantes[secIdFinal]);
 
@@ -1661,6 +2207,7 @@
                         nombreVacante: vacLimpia,
                         vacante: vacLimpia,
                         estatus: "Postulado",
+                        historialFechasEstatus: { postulado: hoyStr },
                         fechaRegistro: hoyStr,
                         ultimaActualizacion: ahoraIso,
                         reclutadorId: destinoUid || null,
@@ -1844,6 +2391,7 @@
 
             let chartLabels = [], chartDataV = [], chartDataA = [], chartDataR = [];
             const arrayPostulantes = Object.entries(todosPostulantes).map(([k, v]) => ({ ...v, _id: k }));
+            const candidatosSupervisadosGlobal = [];
 
             listaColaboradoresProcesados = [];
 
@@ -1874,6 +2422,10 @@
                         return false;
                     }
                     if (munSel !== "TODOS" && mun !== munSel) return false;
+
+                    candidatosSupervisadosGlobal.push(p);
+
+                    if (!cumpleFiltrosTemporalesYEstatusSup(p)) return false;
 
                     return true;
                 });
@@ -1911,11 +2463,12 @@
                         declinantes++;
                     }
 
+                    // PERIODO CRÍTICO HOMOLOGADO: 2 SEMANAS (14 DÍAS = 336 HORAS)
                     if (estadosVigilanSLA.includes(est)) {
                         globalCapitalTransito += tarifa;
                         const hrs = calcularHorasInactividadSincronizada(c);
-                        if (hrs <= 24) v++;
-                        else if (hrs <= 48) a++;
+                        if (hrs <= HORAS_PREVENTIVO_SLA) v++;
+                        else if (hrs <= HORAS_CRITICO_SLA) a++;
                         else { r++; globalCapitalRiesgo += tarifa; }
                     }
                 });
@@ -1967,6 +2520,7 @@
             document.getElementById("kpiAlDia").textContent = globalV;
             document.getElementById("kpiCriticos").textContent = globalR;
 
+            actualizarPanelMetricasFechaPeriodoSup(candidatosSupervisadosGlobal);
             renderizarGraficos(globalColocados, globalMed, globalEnt, globalDecl, globalV + globalA + globalR, chartLabels, chartDataV, chartDataA, chartDataR);
             renderizarTablaColaboradoresPaginada();
         }
@@ -2051,9 +2605,9 @@
                         </td>
                         <td class="p-3 text-center">
                             <div class="inline-flex items-center gap-1 font-mono text-xs font-bold">
-                                <span class="status-pill-green px-1.5 py-0.5 rounded">${v}</span>
-                                <span class="status-pill-amber px-1.5 py-0.5 rounded">${a}</span>
-                                <span class="status-pill-red px-1.5 py-0.5 rounded ${r > 0 ? 'animate-pulse' : ''}">${r}</span>
+                                <span class="status-pill-green px-1.5 py-0.5 rounded" title="<= 7 días">${v}</span>
+                                <span class="status-pill-amber px-1.5 py-0.5 rounded" title="8 a 14 días">${a}</span>
+                                <span class="status-pill-red px-1.5 py-0.5 rounded ${r > 0 ? 'animate-pulse' : ''}" title="> 14 días (2 semanas)">${r}</span>
                             </div>
                         </td>
                         <td class="p-3 text-center font-bold text-emerald-400 font-mono text-[14px]">${tasaCierre}%</td>
@@ -2087,12 +2641,10 @@
         }
 
         function procesarAgendaTacticoCitas() {
-            const dHoy = new Date();
-            const hoyStr = `${dHoy.getFullYear()}-${String(dHoy.getMonth() + 1).padStart(2, '0')}-${String(dHoy.getDate()).padStart(2, '0')}`;
-            
+            const hoyStr = obtenerFechaHoyStr();
             const dManana = new Date();
             dManana.setDate(dManana.getDate() + 1);
-            const mananaStr = `${dManana.getFullYear()}-${String(dManana.getMonth() + 1).padStart(2, '0')}-${String(dManana.getDate()).padStart(2, '0')}`;
+            const mananaStr = formatearFechaLocal(dManana);
 
             listaCitasFiltradas = [];
 
@@ -2100,6 +2652,8 @@
                 if (!equipoAuditableIds.includes(p.reclutadorId) && usuarioSesion.nivel < 5 && usuarioSesion.scope !== 'global') {
                     return;
                 }
+
+                if (!cumpleFiltrosTemporalesYEstatusSup(p)) return;
 
                 const fechaCruda = p.fechaEntrevista || p.diaEntrevista || "";
                 const fechaEstandar = extraerFechaEstandar(fechaCruda);
@@ -2148,8 +2702,17 @@
                 const telCand = p.telefono || "";
                 const linkAcuseDirecto = generarLinkAcuse(cId);
 
+                const tieneComentario = !!(p.comentariosFaltantes && p.comentariosFaltantes.trim().length > 0);
+                const attrsTooltipNombre = tieneComentario
+                    ? `class="font-bold text-white text-[14px] nombre-con-comentario" onmouseenter="mostrarTooltipExcel(event, '${escapeHtml(cId)}')" onmousemove="posicionarTooltipExcel(event)" onmouseleave="ocultarTooltipExcel()"`
+                    : `class="font-bold text-white text-[14px]"`;
+
                 const fechaContratoBadge = (est === "Contratado" && p.fechaContratacion)
                     ? `<div class="text-[10px] text-emerald-400 font-bold mt-0.5"><i class="fas fa-calendar-check me-1"></i>Contrato: ${escapeHtml(extraerFechaEstandar(p.fechaContratacion))}</div>`
+                    : "";
+
+                const fechaTrabajandoBadge = (est === "Trabajando" && p.fechaTrabajando)
+                    ? `<div class="text-[10px] text-cyan-300 font-bold mt-0.5"><i class="fas fa-briefcase me-1"></i>Trabajando: ${escapeHtml(extraerFechaEstandar(p.fechaTrabajando))}</div>`
                     : "";
 
                 const curpLimpia = (p.curp || "").trim().toUpperCase();
@@ -2171,7 +2734,7 @@
                             </span>
                         </td>
                         <td class="p-2.5">
-                            <div class="font-bold text-white text-[14px]">${escapeHtml(p.nombre || 'Candidato')}</div>
+                            <div><span ${attrsTooltipNombre}>${escapeHtml(p.nombre || 'Candidato')}</span></div>
                             <div class="flex items-center gap-1.5 mt-0.5">${badgeDoc} <span class="text-slate-400 font-mono text-[10px]">${escapeHtml(p.sexo || 'Indistinto')}</span></div>
                         </td>
                         <td class="p-2.5 text-slate-300 font-mono">${escapeHtml(telCand || 'Sin Tel')}</td>
@@ -2183,6 +2746,7 @@
                         <td class="p-2.5">
                             <span class="px-2 py-0.5 rounded text-[11px] bg-slate-800 text-slate-300 font-bold">${escapeHtml(est)}</span>
                             ${fechaContratoBadge}
+                            ${fechaTrabajandoBadge}
                         </td>
                         <td class="p-2.5 text-center whitespace-nowrap">
                             <div class="flex items-center justify-center gap-1.5">
@@ -2230,9 +2794,9 @@
                     data: {
                         labels: labels,
                         datasets: [
-                            { label: '<24h (Al día)', data: dataV, backgroundColor: '#22c55e', borderRadius: 4 },
-                            { label: '24-48h (Atención)', data: dataA, backgroundColor: '#f59e0b', borderRadius: 4 },
-                            { label: '>48h (Críticos)', data: dataR, backgroundColor: '#f43f5e', borderRadius: 4 }
+                            { label: '<=7d (Al día)', data: dataV, backgroundColor: '#22c55e', borderRadius: 4 },
+                            { label: '8-14d (Seguimiento)', data: dataA, backgroundColor: '#f59e0b', borderRadius: 4 },
+                            { label: '>14d (Críticos)', data: dataR, backgroundColor: '#f43f5e', borderRadius: 4 }
                         ]
                     },
                     options: {
@@ -2344,7 +2908,7 @@
 
         async function notificarPorWhatsAppYLog(uTel, uNombre, rezagoCount, uId) {
             const mensaje = rezagoCount > 0
-                ? `Hola *${uNombre}*, en la Torre de Control M3 observo que tienes *${rezagoCount} candidato(s)* con más de 48h sin avance de fase. Por favor avísame si requieres apoyo con reasignación.`
+                ? `Hola *${uNombre}*, en la Torre de Control M3 observo que tienes *${rezagoCount} candidato(s)* que superaron el periodo crítico de 2 semanas (14 días) sin avance de fase. Por favor avísame si requieres apoyo con reasignación.`
                 : `Hola *${uNombre}*, te contacto desde la Torre de Control M3 para coordinar el avance de prospectos en tu célula.`;
 
             try {
@@ -2363,7 +2927,7 @@
             }
         }
 
-        async function archivarPasivos120h() {
+        async function archivarPasivosCriticos() {
             if (usuarioSesion.nivel < 3) return alert("Se requiere nivel de Coordinación, Supervisión o Dirección.");
 
             const estatusPasivos = ["Declinante", "No Apto Medico", "No Apto Entrevista"];
@@ -2377,13 +2941,13 @@
                 const est = normalizarEstatus(p.estatus || p.status);
                 if (estatusPasivos.includes(est)) {
                     const hrs = calcularHorasInactividadSincronizada(p);
-                    if (hrs >= 120) candidatosAArchivar.push({ id, p, hrs, est });
+                    if (hrs >= HORAS_CRITICO_SLA) candidatosAArchivar.push({ id, p, hrs, est });
                 }
             });
 
-            if (candidatosAArchivar.length === 0) return alert("✨ No se detectaron candidatos en estatus pasivo con >= 120h en tu célula.");
+            if (candidatosAArchivar.length === 0) return alert("✨ No se detectaron candidatos en estatus pasivo con >= 14 días (2 semanas) de rezago en tu célula.");
 
-            if (!confirm(`🧹 Se encontraron ${candidatosAArchivar.length} prospectos descartados con >= 120 horas de rezago.\n\n¿Deseas trasladarlos a M3.3 Cartera Pasiva & Histórico?`)) return;
+            if (!confirm(`🧹 Se encontraron ${candidatosAArchivar.length} prospectos descartados que superan las 2 semanas (14 días) de rezago.\n\n¿Deseas trasladarlos a M3.3 Cartera Pasiva & Histórico?`)) return;
 
             const updates = {};
             const fechaArchivado = new Date().toISOString();
@@ -2392,7 +2956,7 @@
                 updates[`postulantes_historico/${id}`] = {
                     ...p, id,
                     causaDescarte: est,
-                    motivoInactividad: `Inactividad de ${Math.floor(hrs)} horas en ${est}`,
+                    motivoInactividad: `Inactividad de ${Math.floor(hrs / 24)} días (${Math.floor(hrs)} horas) en ${est}`,
                     fechaArchivado,
                     archivadoPorUid: usuarioSesion.uid,
                     archivadoPorNombre: usuarioSesion.nombre
@@ -2404,7 +2968,7 @@
                 await update(ref(db), updates);
                 await push(ref(db, 'modulo_7_logs'), {
                     modulo: "M3_SUPERVISION",
-                    evento: "PURGA_PASIVOS_120H",
+                    evento: "PURGA_PASIVOS_14D",
                     supervisor: usuarioSesion.nombre,
                     total: candidatosAArchivar.length,
                     timestamp: serverTimestamp()
@@ -2475,7 +3039,7 @@
                     let esCandidato = false;
 
                     if (!estadosExcluidos.includes(est)) {
-                        esCandidato = (tipo === "TODOS_ACTIVOS") || (calcularHorasInactividadSincronizada(p) > 48);
+                        esCandidato = (tipo === "TODOS_ACTIVOS") || (calcularHorasInactividadSincronizada(p) > HORAS_CRITICO_SLA);
                     }
 
                     if (esCandidato) {
@@ -2528,7 +3092,7 @@
                 return alert("Se requieren al menos 2 operadores activos facultados para reclutar en tu célula.");
             }
 
-            if (!confirm("¿Deseas auto-balancear los candidatos estancados (>48h) de forma equitativa entre los asesores autorizados?")) return;
+            if (!confirm("¿Deseas auto-balancear los candidatos estancados (>14 días / 2 semanas) de forma equitativa entre los asesores autorizados?")) return;
 
             const snap = await get(ref(db, 'postulantes'));
             const data = snap.val() || {};
@@ -2561,11 +3125,11 @@
                 const est = normalizarEstatus(p.estatus || p.status);
                 const rId = p.reclutadorId || p.agenteId;
                 if (equipoAuditableIds.includes(rId) && !estadosExcluidos.includes(est)) {
-                    if (calcularHorasInactividadSincronizada(p) > 48) candidatosCriticos.push({ id, ...p });
+                    if (calcularHorasInactividadSincronizada(p) > HORAS_CRITICO_SLA) candidatosCriticos.push({ id, ...p });
                 }
             });
 
-            if (candidatosCriticos.length === 0) return alert("¡Excelente! No hay candidatos críticos (>48h) pendientes de balancear.");
+            if (candidatosCriticos.length === 0) return alert("¡Excelente! No hay candidatos críticos (>14 días) pendientes de balancear.");
 
             const updates = {};
             let reasignados = 0;
@@ -2623,7 +3187,7 @@
                     reasignados,
                     timestamp: serverTimestamp()
                 });
-                alert(`⚖️ Balanceo completado: Se redistribuyeron ${reasignados} prospectos en riesgo entre los asesores autorizados evitando duplicidades.`);
+                alert(`⚖️ Balanceo completado: Se redistribuyeron ${reasignados} prospectos en riesgo (>14 días) entre los asesores autorizados evitando duplicidades.`);
             } else {
                 alert("La carga de prospectos críticos ya se encuentra distribuida de forma equilibrada o no hay receptores libres de duplicidad.");
             }
