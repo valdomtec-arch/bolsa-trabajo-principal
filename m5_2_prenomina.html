@@ -42,9 +42,82 @@
         ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
         ::-webkit-scrollbar-thumb:hover { background: #ea580c; }
         input[type="date"] { color-scheme: dark; }
+
+        /* ESTILO ALMANAQUE PREMIUM */
+        .almanaque-premium {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(15, 23, 42, 0.95) 100%);
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            color: #6ee7b7;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 700;
+            border-radius: 0.55rem;
+            padding: 3px 7px;
+            font-size: 11px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .almanaque-premium:hover, .almanaque-premium:focus {
+            border-color: #34d399;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+            outline: none;
+            color: #ffffff;
+        }
+        .almanaque-premium::-webkit-calendar-picker-indicator {
+            filter: invert(75%) sepia(55%) saturate(480%) hue-rotate(110deg) brightness(95%) contrast(90%);
+            cursor: pointer;
+        }
+
+        /* INDICADOR ESTILO COMENTARIO DE EXCEL EN NOMBRE */
+        .nombre-con-comentario {
+            position: relative;
+            padding-right: 10px;
+            cursor: help;
+            border-bottom: 1px dashed rgba(245, 158, 11, 0.65);
+        }
+        .nombre-con-comentario::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 0 7px 7px 0;
+            border-color: transparent #ef4444 transparent transparent;
+        }
+
+        /* CHIPS TOGGLE DE ESTATUS */
+        .chip-toggle-inactivo {
+            background: #0a0d14;
+            border: 1px solid #1e293b;
+            color: #cbd5e1;
+        }
+        .chip-toggle-inactivo:hover {
+            background: #162032;
+            border-color: rgba(234, 88, 12, 0.5);
+            color: #ffffff;
+        }
+        .chip-estatus-activo {
+            background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+            border: 1px solid #22d3ee;
+            color: #ffffff;
+            box-shadow: 0 0 12px -2px rgba(6, 182, 212, 0.5);
+        }
     </style>
 </head>
 <body class="bg-cyber-bg text-slate-200 font-sans min-h-screen antialiased p-3 sm:p-5 md:p-6 text-sm selection:bg-cyber-accent selection:text-white">
+
+    <!-- POPOVER FLOTANTE DINÁMICO ESTILO NOTA DE EXCEL -->
+    <div id="tooltipExcelComentario" class="hidden fixed z-[10000] pointer-events-none max-w-xs sm:max-w-sm bg-[#1e1b10] border-2 border-amber-400/90 text-amber-50 rounded-xl shadow-2xl shadow-black p-3 text-xs leading-snug transition-opacity duration-100">
+        <div class="flex items-center justify-between gap-2 border-b border-amber-500/30 pb-1.5 mb-1.5">
+            <span class="font-mono font-black text-[10px] uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <i class="fas fa-clipboard-list text-rose-400"></i> Pendientes / Observaciones del Expediente
+            </span>
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+        </div>
+        <div id="tooltipExcelTexto" class="text-slate-100 whitespace-pre-wrap break-words font-medium text-[12px]"></div>
+        <div id="tooltipExcelMeta" class="mt-2 pt-1 border-t border-amber-500/20 text-[10px] font-mono text-amber-300/80"></div>
+    </div>
 
     <div class="max-w-7xl mx-auto space-y-6">
 
@@ -59,7 +132,7 @@
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Conectando...
                     </span>
                     <span class="bg-cyber-cardAlt text-cyber-cyan text-xs px-2.5 py-0.5 rounded-full font-mono font-bold border border-cyber-border">
-                        Reglas: Día 3 (Comisión) / Garantía Bóveda M1 • Cero Valores Ficticios
+                        Base Día 0: Fecha Contratado • Día 3 (Comisión) / Garantía Bóveda M1
                     </span>
                 </div>
                 <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2.5">
@@ -86,7 +159,7 @@
             </div>
         </header>
 
-        <!-- BARRA GLOBAL DE CORTE Y PERIODO CONTABLE -->
+        <!-- BARRA GLOBAL DE CORTE, PERIODO CONTABLE Y ESTATUS FACTURABLES -->
         <section class="bg-cyber-card p-4 sm:p-5 rounded-3xl border border-cyber-border shadow-xl space-y-3.5">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-cyber-border/70 pb-3">
                 <div class="flex items-center gap-2">
@@ -95,9 +168,9 @@
                     </span>
                     <div>
                         <h2 class="text-xs sm:text-sm font-black text-white uppercase tracking-wider font-mono">
-                            Filtro de Periodo Contable & Corte de Pago
+                            Filtro de Periodo Contable & Corte de Pago (Anclado a Fecha Contratación)
                         </h2>
-                        <p class="text-[11px] text-slate-400">Sincroniza KPIs, Pre-Nómina, Facturación y Exportaciones al rango seleccionado.</p>
+                        <p class="text-[11px] text-slate-400">Evalúa exclusivamente estatus <b>Contratado</b>, <b>Trabajando</b> y <b>Proceso Terminado</b> tomando la fecha de Contratado como Día 0.</p>
                     </div>
                 </div>
                 <span id="badgePeriodoActivo" class="text-xs font-mono font-bold bg-cyan-950/50 text-cyan-300 border border-cyan-500/30 px-3 py-1 rounded-full self-start md:self-auto">
@@ -112,7 +185,9 @@
                         <i class="fas fa-filter me-1"></i> Filtrar por Fecha de:
                     </label>
                     <select id="filtroTipoFecha" onchange="alCambiarPeriodo()" class="w-full bg-cyber-bg border border-cyber-border rounded-xl px-3 py-2 text-xs text-white font-bold focus:outline-none focus:border-cyber-cyan">
-                        <option value="INGRESO">📅 Ingreso / Contratación</option>
+                        <option value="CONTRATADO">📅 Fecha Contratación (Día 0)</option>
+                        <option value="TRABAJANDO">💼 Fecha Inicio Trabajando</option>
+                        <option value="TERMINADO">⭐ Fecha Proceso Terminado</option>
                         <option value="LIQUIDACION">💸 Liquidación / Pago Staff</option>
                     </select>
                 </div>
@@ -138,6 +213,9 @@
                     <button type="button" id="btnPresetTODO" onclick="aplicarPresetPeriodo('TODO')" class="px-3 py-2 rounded-xl text-[11px] font-mono font-bold bg-cyber-accent text-slate-950 border border-cyber-accent transition">
                         Todo
                     </button>
+                    <button type="button" id="btnPresetHOY" onclick="aplicarPresetPeriodo('HOY')" class="px-3 py-2 rounded-xl text-[11px] font-mono font-bold bg-cyber-bg hover:bg-slate-800 text-slate-300 border border-cyber-border transition">
+                        Hoy
+                    </button>
                     <button type="button" id="btnPresetSEMANA" onclick="aplicarPresetPeriodo('SEMANA')" class="px-3 py-2 rounded-xl text-[11px] font-mono font-bold bg-cyber-bg hover:bg-slate-800 text-slate-300 border border-cyber-border transition">
                         Semana Actual
                     </button>
@@ -146,6 +224,24 @@
                     </button>
                     <button type="button" id="btnPresetMES" onclick="aplicarPresetPeriodo('MES')" class="px-3 py-2 rounded-xl text-[11px] font-mono font-bold bg-cyber-bg hover:bg-slate-800 text-slate-300 border border-cyber-border transition">
                         Mes Actual
+                    </button>
+                </div>
+            </div>
+
+            <!-- FILTRO INDEPENDIENTE POR LOS 3 ESTATUS FACTURABLES (TOGGLE POR CLIC) -->
+            <div class="pt-2.5 border-t border-cyber-border/60 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[11px] font-mono uppercase text-amber-400 font-bold flex items-center gap-1.5">
+                    <i class="fas fa-tags"></i> Filtro por Estatus Operativo (Clic para activar / desactivar):
+                </span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="btnChipEstatus_Contratado" onclick="toggleFiltroEstatusFinanzas('Contratado')" class="chip-toggle-inactivo px-3 py-1 rounded-lg text-[11px] font-mono font-bold transition">
+                        🟢 Contratado
+                    </button>
+                    <button type="button" id="btnChipEstatus_Trabajando" onclick="toggleFiltroEstatusFinanzas('Trabajando')" class="chip-toggle-inactivo px-3 py-1 rounded-lg text-[11px] font-mono font-bold transition">
+                        💼 Trabajando
+                    </button>
+                    <button type="button" id="btnChipEstatus_Proceso_Terminado" onclick="toggleFiltroEstatusFinanzas('Proceso Terminado')" class="chip-toggle-inactivo px-3 py-1 rounded-lg text-[11px] font-mono font-bold transition">
+                        ⭐ Proceso Terminado
                     </button>
                 </div>
             </div>
@@ -199,11 +295,12 @@
         <div id="tabPrenomina" class="space-y-4">
             <div class="bg-cyber-card p-4 rounded-2xl border border-cyber-border flex flex-col sm:flex-row justify-between items-center gap-3">
                 <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
-                    <input type="text" id="buscPrenomina" oninput="renderizarPrenomina()" placeholder="Filtrar por candidato, asesor o CURP..." class="bg-cyber-bg border border-cyber-border rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyber-accent w-full sm:w-64">
+                    <input type="text" id="buscPrenomina" oninput="renderizarPrenomina()" placeholder="Filtrar por candidato, asesor, CURP o comentario..." class="bg-cyber-bg border border-cyber-border rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyber-accent w-full sm:w-64">
                     <select id="filtroEstadoComision" onchange="renderizarPrenomina()" class="bg-cyber-bg border border-cyber-border rounded-xl px-3 py-2 text-xs text-white font-bold">
                         <option value="TODOS">Todos los Estados</option>
                         <option value="LIBERADA">🟢 Aprobada para Pago (≥3 días)</option>
                         <option value="PENDIENTE">⏳ En Espera (&lt;3 días)</option>
+                        <option value="SIN_FECHA">📅 Sin Fecha de Contratación</option>
                         <option value="SIN_TARIFA">⚠️ Sin Tarifa / Pendiente Cotizar</option>
                         <option value="LIQUIDADA">✔️ Comisión Pagada</option>
                     </select>
@@ -223,9 +320,9 @@
                     <table class="w-full text-left text-xs">
                         <thead>
                             <tr class="bg-cyber-bg text-slate-400 font-mono uppercase border-b border-cyber-border">
-                                <th class="p-3.5">Candidato & CURP</th>
+                                <th class="p-3.5">Candidato & Estatus M3</th>
                                 <th class="p-3.5">Empresa / Vacante</th>
-                                <th class="p-3.5">Fecha Ingreso</th>
+                                <th class="p-3.5">Fecha Contratado (Día 0)</th>
                                 <th class="p-3.5 text-center">Días en Planta</th>
                                 <th class="p-3.5">Asesor Titular (M5)</th>
                                 <th class="p-3.5 text-center">Pago Total Asesor</th>
@@ -248,11 +345,12 @@
         <div id="tabFacturacion" class="space-y-4 hidden">
             <div class="bg-cyber-card p-4 rounded-2xl border border-cyber-border flex flex-col sm:flex-row justify-between items-center gap-3">
                 <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
-                    <input type="text" id="buscFacturacion" oninput="renderizarFacturacion()" placeholder="Filtrar por empresa o candidato..." class="bg-cyber-bg border border-cyber-border rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyber-accent w-full sm:w-64">
+                    <input type="text" id="buscFacturacion" oninput="renderizarFacturacion()" placeholder="Filtrar por empresa, candidato o comentario..." class="bg-cyber-bg border border-cyber-border rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyber-accent w-full sm:w-64">
                     <select id="filtroGarantiaCliente" onchange="renderizarFacturacion()" class="bg-cyber-bg border border-cyber-border rounded-xl px-3 py-2 text-xs text-white font-bold">
                         <option value="TODOS">Todas las Cuentas</option>
                         <option value="FACTURABLE">💰 Garantía Superada (Facturable)</option>
                         <option value="EN_GARANTIA">🛡️ En Periodo de Garantía</option>
+                        <option value="SIN_FECHA">📅 Sin Fecha de Contratación</option>
                         <option value="SIN_COTIZAR">⚠️ Sin Tarifa Cotizada ($0.00)</option>
                         <option value="REPOSICION">🔄 Reposición Aplicada (Sin Costo)</option>
                     </select>
@@ -268,8 +366,8 @@
                         <thead>
                             <tr class="bg-cyber-bg text-slate-400 font-mono uppercase border-b border-cyber-border">
                                 <th class="p-3.5">Empresa Cliente / Vacante</th>
-                                <th class="p-3.5">Candidato Colocado</th>
-                                <th class="p-3.5">Fecha Contrato</th>
+                                <th class="p-3.5">Candidato & Estatus M3</th>
+                                <th class="p-3.5">Fecha Contratado (Día 0)</th>
                                 <th class="p-3.5 text-center">Progreso Garantía</th>
                                 <th class="p-3.5 text-center">Cobro Cliente</th>
                                 <th class="p-3.5 text-center">Utilidad Neta</th>
@@ -395,7 +493,7 @@
             </div>
 
             <div class="space-y-3 text-xs">
-                <!-- 1. COBRO AL CLIENTE (Visible si tiene llave Bóveda o Nivel >= 4) -->
+                <!-- 1. COBRO AL CLIENTE -->
                 <div id="grupoInputCobroCliente">
                     <div class="flex justify-between items-center mb-1">
                         <label class="text-cyan-300 font-mono uppercase font-bold">
@@ -488,8 +586,10 @@
         let catalogoTarifasVacantes = {};
         let todosPostulantes = {};
         let presetPeriodoActual = "TODO";
+        let estatusFiltroActivo = null; // null | 'Contratado' | 'Trabajando' | 'Proceso Terminado'
 
-        // CERO VALORES INVENTADOS: Si no hay tarifa configurada en M1 o M5, el valor real es 0
+        const ESTATUS_FACTURABLES_HABILITADOS = ['Contratado', 'Trabajando', 'Proceso Terminado'];
+
         const TARIFA_COMISION_DEFECTO = 0;
         const TARIFA_CLIENTE_DEFECTO = 0;
 
@@ -514,10 +614,24 @@
         window.aplicarPresetPeriodo = aplicarPresetPeriodo;
         window.alCambiarPeriodo = alCambiarPeriodo;
         window.alCambiarInputFechaManual = alCambiarInputFechaManual;
+        window.toggleFiltroEstatusFinanzas = toggleFiltroEstatusFinanzas;
+        window.actualizarFechaContratacionFinanzas = actualizarFechaContratacionFinanzas;
+        window.mostrarTooltipExcel = mostrarTooltipExcel;
+        window.posicionarTooltipExcel = posicionarTooltipExcel;
+        window.ocultarTooltipExcel = ocultarTooltipExcel;
 
         document.addEventListener("DOMContentLoaded", () => {
             validarAccesoFinanciero();
         });
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
         function sanitizarKey(str) {
             return (str || "").toLowerCase().trim()
@@ -532,8 +646,23 @@
                 .replace(/[^a-z0-9]/g, "");
         }
 
+        function normalizarEstatus(str) {
+            if (!str) return "Postulado";
+            const s = str.toString().trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            if (s.includes("terminado") || s.includes("facturad")) return "Proceso Terminado";
+            if (s.includes("trabajando") || s.includes("activo")) return "Trabajando";
+            if (s.includes("contratad")) return "Contratado";
+            if (s.includes("medico") || s.includes("antidoping")) return "No Apto Medico";
+            if (s.includes("entrevista") && (s.includes("no apto") || s.includes("rechaz"))) return "No Apto Entrevista";
+            if (s.includes("declinant") || s.includes("abandon")) return "Declinante";
+            if (s.includes("inducc")) return "Inducción";
+            if (s.includes("entrevist") || s.includes("cita")) return "Entrevista";
+            if (s.includes("proceso")) return "En Proceso";
+            return "Postulado";
+        }
+
         // =========================================================================
-        // MOTOR DE NORMALIZACIÓN Y FILTRADO DE PERIODO CONTABLE
+        // MOTOR DE FECHA INICIAL DE CONTRATACIÓN (DÍA 0 PARA GARANTÍA, STAFF Y CLIENTE)
         // =========================================================================
         function formatearFechaLocalIso(dateObj) {
             const y = dateObj.getFullYear();
@@ -542,17 +671,19 @@
             return `${y}-${m}-${d}`;
         }
 
+        function obtenerFechaHoyStr() {
+            return formatearFechaLocalIso(new Date());
+        }
+
         function normalizarFechaIso(valorFecha) {
             if (!valorFecha) return "";
             const str = valorFecha.toString().trim();
 
-            // Formato YYYY-MM-DD o YYYY/MM/DD (con o sin hora)
             const matchIso = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
             if (matchIso) {
                 return `${matchIso[1]}-${matchIso[2].padStart(2, '0')}-${matchIso[3].padStart(2, '0')}`;
             }
 
-            // Formato DD/MM/YYYY o DD-MM-YYYY
             const matchLatam = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
             if (matchLatam) {
                 return `${matchLatam[3]}-${matchLatam[2].padStart(2, '0')}-${matchLatam[1].padStart(2, '0')}`;
@@ -565,31 +696,129 @@
             return "";
         }
 
+        // Obtiene la fecha exacta de Contratado como Día 0. Nunca toma fecha de entrevista ni registro previo.
+        function obtenerFechaBaseContratacion(p) {
+            if (!p) return "";
+            const fDirecta = normalizarFechaIso(p.fechaContratacion || p.fechaIngreso);
+            if (fDirecta) return fDirecta;
+
+            if (p.historialFechasEstatus && typeof p.historialFechasEstatus === 'object') {
+                const fHistCont = normalizarFechaIso(p.historialFechasEstatus.contratado || p.historialFechasEstatus['Contratado']);
+                if (fHistCont) return fHistCont;
+            }
+
+            // Respaldo únicamente si pasó directo a Trabajando/Terminado sin pasar por Contratado
+            const fTrab = normalizarFechaIso(p.fechaTrabajando || p.historialFechasEstatus?.trabajando || p.historialFechasEstatus?.['Trabajando']);
+            if (fTrab) return fTrab;
+
+            return "";
+        }
+
+        function obtenerFechaTrabajandoIso(p) {
+            if (!p) return "";
+            return normalizarFechaIso(
+                p.fechaTrabajando ||
+                p.historialFechasEstatus?.trabajando ||
+                p.historialFechasEstatus?.['Trabajando'] ||
+                ""
+            );
+        }
+
+        function obtenerFechaTerminadoIso(p) {
+            if (!p) return "";
+            return normalizarFechaIso(
+                p.fechaProcesoTerminado ||
+                p.historialFechasEstatus?.procesoterminado ||
+                p.historialFechasEstatus?.['Proceso Terminado'] ||
+                ""
+            );
+        }
+
+        function calcularDiasDesdeContratacion(fechaContratacionIso) {
+            if (!fechaContratacionIso) return null;
+            const fechaBase = new Date(`${fechaContratacionIso}T00:00:00`);
+            if (isNaN(fechaBase)) return null;
+            const hoy = new Date();
+            const hoyMedianoite = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+            const diffMs = hoyMedianoite - fechaBase;
+            return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+        }
+
+        async function actualizarFechaContratacionFinanzas(postulanteId, nuevaFecha) {
+            if (!nuevaFecha) return;
+            const p = todosPostulantes[postulanteId];
+            if (!p) return;
+
+            try {
+                const historialPrevio = (p.historialFechasEstatus && typeof p.historialFechasEstatus === 'object')
+                    ? { ...p.historialFechasEstatus }
+                    : {};
+                historialPrevio.contratado = nuevaFecha;
+
+                await update(ref(db, `postulantes/${postulanteId}`), {
+                    fechaContratacion: nuevaFecha,
+                    fechaIngreso: nuevaFecha,
+                    historialFechasEstatus: historialPrevio,
+                    ultimaActualizacion: new Date().toISOString()
+                });
+
+                await push(ref(db, 'modulo_7_logs'), {
+                    modulo: "M5_2_PRENOMINA",
+                    evento: "EDICION_FECHA_CONTRATACION_DIA0",
+                    candidatoId: postulanteId,
+                    nuevaFechaContratacion: nuevaFecha,
+                    ejecutadoPor: usuarioSesion.nombre,
+                    uidEjecutor: usuarioSesion.uid,
+                    timestamp: serverTimestamp()
+                });
+            } catch (err) {
+                alert("Error al actualizar fecha de contratación: " + err.message);
+            }
+        }
+
         function cumpleFiltroPeriodoContable(p) {
             const inicio = document.getElementById("fechaPeriodoInicio")?.value || "";
             const fin = document.getElementById("fechaPeriodoFin")?.value || "";
             if (!inicio && !fin) return true;
 
-            const tipoFecha = document.getElementById("filtroTipoFecha")?.value || "INGRESO";
-            let fechaCruda = "";
+            const tipoFecha = document.getElementById("filtroTipoFecha")?.value || "CONTRATADO";
+            let fechaIso = "";
 
             if (tipoFecha === "LIQUIDACION") {
-                fechaCruda = p.fechaLiquidacion || "";
+                fechaIso = normalizarFechaIso(p.fechaLiquidacion || "");
+            } else if (tipoFecha === "TRABAJANDO") {
+                fechaIso = obtenerFechaTrabajandoIso(p);
+            } else if (tipoFecha === "TERMINADO") {
+                fechaIso = obtenerFechaTerminadoIso(p);
             } else {
-                fechaCruda = p.fechaIngreso || p.fechaContratacion || p.diaEntrevista || p.fechaRegistro || "";
+                fechaIso = obtenerFechaBaseContratacion(p);
             }
 
-            const fechaIso = normalizarFechaIso(fechaCruda);
             if (!fechaIso) return false;
-
             if (inicio && fechaIso < inicio) return false;
             if (fin && fechaIso > fin) return false;
             return true;
         }
 
+        function toggleFiltroEstatusFinanzas(estatusId) {
+            estatusFiltroActivo = (estatusFiltroActivo === estatusId) ? null : estatusId;
+
+            ['Contratado', 'Trabajando', 'Proceso Terminado'].forEach(est => {
+                const btn = document.getElementById(`btnChipEstatus_${est.replace(/\s+/g, '_')}`);
+                if (!btn) return;
+                btn.className = (estatusFiltroActivo === est)
+                    ? "chip-estatus-activo px-3 py-1 rounded-lg text-[11px] font-mono font-bold transition"
+                    : "chip-toggle-inactivo px-3 py-1 rounded-lg text-[11px] font-mono font-bold transition";
+            });
+
+            actualizarKPIsGlobales();
+            renderizarPrenomina();
+            renderizarFacturacion();
+        }
+
         function actualizarEstilosBotonesPreset(activo) {
             presetPeriodoActual = activo;
-            ['TODO', 'SEMANA', 'QUINCENA', 'MES'].forEach(key => {
+            ['TODO', 'HOY', 'SEMANA', 'QUINCENA', 'MES'].forEach(key => {
                 const btn = document.getElementById(`btnPreset${key}`);
                 if (!btn) return;
                 if (key === activo) {
@@ -608,8 +837,12 @@
             if (tipo === "TODO") {
                 inputInicio.value = "";
                 inputFin.value = "";
+            } else if (tipo === "HOY") {
+                const hStr = formatearFechaLocalIso(hoy);
+                inputInicio.value = hStr;
+                inputFin.value = hStr;
             } else if (tipo === "SEMANA") {
-                const diaSemana = hoy.getDay(); // 0=Dom, 1=Lun...
+                const diaSemana = hoy.getDay();
                 const diffLunes = diaSemana === 0 ? -6 : 1 - diaSemana;
                 const lunes = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + diffLunes);
                 const domingo = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + 6);
@@ -643,7 +876,13 @@
         function alCambiarPeriodo() {
             const ini = document.getElementById("fechaPeriodoInicio").value;
             const fin = document.getElementById("fechaPeriodoFin").value;
-            const tipo = document.getElementById("filtroTipoFecha").value === "LIQUIDACION" ? "Pago" : "Ingreso";
+            const mapTipo = {
+                "CONTRATADO": "Contratado",
+                "TRABAJANDO": "Trabajando",
+                "TERMINADO": "Terminado",
+                "LIQUIDACION": "Pago"
+            };
+            const tipo = mapTipo[document.getElementById("filtroTipoFecha").value] || "Contratado";
             const badge = document.getElementById("badgePeriodoActivo");
 
             if (!ini && !fin) {
@@ -668,6 +907,53 @@
             if (ini) return `desde_${ini}`;
             if (fin) return `hasta_${fin}`;
             return new Date().toISOString().split('T')[0];
+        }
+
+        // =========================================================================
+        // TOOLTIP DINÁMICO TIPO EXCEL PARA COMENTARIOS / FALTANTES
+        // =========================================================================
+        function mostrarTooltipExcel(event, candidatoId) {
+            const p = todosPostulantes[candidatoId];
+            if (!p || !p.comentariosFaltantes || !p.comentariosFaltantes.trim()) return;
+
+            const tooltip = document.getElementById("tooltipExcelComentario");
+            const txtEl = document.getElementById("tooltipExcelTexto");
+            const metaEl = document.getElementById("tooltipExcelMeta");
+
+            txtEl.textContent = p.comentariosFaltantes.trim();
+            const autor = p.comentariosActualizadoPor || "";
+            const fecha = p.comentariosFechaActualizacion ? normalizarFechaIso(p.comentariosFechaActualizacion) : "";
+            metaEl.textContent = (autor || fecha)
+                ? `Última nota: ${autor}${fecha ? ` • ${fecha}` : ''}`
+                : "Nota de seguimiento del expediente";
+
+            tooltip.classList.remove("hidden");
+            posicionarTooltipExcel(event);
+        }
+
+        function posicionarTooltipExcel(event) {
+            const tooltip = document.getElementById("tooltipExcelComentario");
+            if (!tooltip || tooltip.classList.contains("hidden")) return;
+
+            const margen = 14;
+            const rect = tooltip.getBoundingClientRect();
+            let left = event.clientX + margen;
+            let top = event.clientY + margen;
+
+            if (left + rect.width > window.innerWidth - 10) {
+                left = Math.max(10, event.clientX - rect.width - margen);
+            }
+            if (top + rect.height > window.innerHeight - 10) {
+                top = Math.max(10, event.clientY - rect.height - margen);
+            }
+
+            tooltip.style.left = `${left}px`;
+            tooltip.style.top = `${top}px`;
+        }
+
+        function ocultarTooltipExcel() {
+            const tooltip = document.getElementById("tooltipExcelComentario");
+            if (tooltip) tooltip.classList.add("hidden");
         }
 
         function cambiarTab(tabId) {
@@ -729,7 +1015,7 @@
                     };
 
                     document.getElementById("userInfo").innerHTML = `
-                        <i class="fas fa-user-shield"></i> Operador Contable: <b>${usuarioSesion.nombre}</b> (${usuarioSesion.rol} - N${usuarioSesion.nivel})
+                        <i class="fas fa-user-shield"></i> Operador Contable: <b>${escapeHtml(usuarioSesion.nombre)}</b> (${escapeHtml(usuarioSesion.rol)} - N${usuarioSesion.nivel})
                     `;
 
                     if (!usuarioSesion.puedeVerTarifasCliente) {
@@ -775,16 +1061,6 @@
             });
         }
 
-        function calcularDiasEnPlanta(fechaIngresoStr) {
-            if (!fechaIngresoStr) return 0;
-            const iso = normalizarFechaIso(fechaIngresoStr);
-            const fechaIngreso = iso ? new Date(`${iso}T00:00:00`) : new Date(fechaIngresoStr);
-            if (isNaN(fechaIngreso)) return 0;
-            const hoy = new Date();
-            const diffMs = hoy - fechaIngreso;
-            return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
-        }
-
         // Busca las tarifas vivas en M1 (tarifas_vacantes) y M5 (usuarios_reclutadores) sin fallbacks ficticios
         function consultarTarifasCatalogoVivo(p) {
             const empRaw = p.empresaId || p.empresa || "";
@@ -792,7 +1068,7 @@
             let empKeyMatch = "";
 
             for (const [k, empObj] of Object.entries(catalogoEmpresas)) {
-                if (k === empRaw || limpiarUltra(k) === empUltra || limpiarUltra(empObj?.nombre || "") === empUltra) {
+                if (k === empRaw || limpiarUltra(k) === empUltra || limpiarUltra(empObj?.nombreComercial || empObj?.nombre || "") === empUltra) {
                     empKeyMatch = k;
                     break;
                 }
@@ -848,9 +1124,6 @@
             return { tarifaClienteVivo, diasGarantiaVivo, comisionBaseVivo, esquemaVivo };
         }
 
-        // =========================================================================
-        // MOTOR RESOLUTOR FINANCIERO (EDICIÓN MANUAL / LIQUIDACIÓN > VIVO M1 & M5)
-        // =========================================================================
         function resolverDatosFinancierosCandidato(p) {
             const vivo = consultarTarifasCatalogoVivo(p);
             const tieneAjusteManual = p.ajusteFinancieroManual === true;
@@ -915,9 +1188,6 @@
             };
         }
 
-        // =========================================================================
-        // MODAL EDITOR INTEGRAL DE COBRO AL CLIENTE, COMISIÓN BASE Y BONO
-        // =========================================================================
         function abrirModalEditorFinanciero(postulanteId) {
             if (!usuarioSesion?.puedeEditarFinanzas) {
                 return alert("⛔ Solo Dirección General / Supervisión (Nivel >= 4) puede modificar cobros y comisiones.");
@@ -1070,7 +1340,18 @@
             }
         }
 
-        // CÁLCULO DE KPIS SINCRONIZADO CON EL PERIODO CONTABLE
+        function badgeEstatusM3Html(estatusNorm, p) {
+            const fTrab = obtenerFechaTrabajandoIso(p);
+            if (estatusNorm === "Proceso Terminado") {
+                return `<span class="inline-block px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 font-mono text-[10px] font-black">⭐ Terminado</span>`;
+            }
+            if (estatusNorm === "Trabajando") {
+                return `<span class="inline-block px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-mono text-[10px] font-bold">💼 Trabajando${fTrab ? ' (' + fTrab + ')' : ''}</span>`;
+            }
+            return `<span class="inline-block px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono text-[10px] font-bold">🟢 Contratado</span>`;
+        }
+
+        // CÁLCULO DE KPIS SINCRONIZADO CON FECHA DE CONTRATACIÓN (DÍA 0) Y ESTATUS HABILITADOS
         function actualizarKPIsGlobales() {
             let comisionesLibMonto = 0, comisionesLibCount = 0;
             let comisionesPendMonto = 0, comisionesPendCount = 0;
@@ -1079,26 +1360,28 @@
             let utilidadNetaTotal = 0;
             let ingresoBrutoTotal = 0;
 
-            const estadosLaborando = ['Contratado', 'Trabajando', 'Proceso Terminado'];
-
             Object.values(todosPostulantes).forEach(p => {
-                const est = (p.estatus || p.status || '');
-                if (!estadosLaborando.includes(est)) return;
+                if (!p) return;
+                const est = normalizarEstatus(p.estatus || p.status);
+                if (!ESTATUS_FACTURABLES_HABILITADOS.includes(est)) return;
+                if (estatusFiltroActivo && est !== estatusFiltroActivo) return;
                 if (!cumpleFiltroPeriodoContable(p)) return;
 
-                const fechaRef = p.fechaIngreso || p.fechaContratacion || p.diaEntrevista || p.fechaRegistro;
-                const dias = calcularDiasEnPlanta(fechaRef);
+                const fechaContratadoIso = obtenerFechaBaseContratacion(p);
+                const dias = calcularDiasDesdeContratacion(fechaContratadoIso);
                 const fin = resolverDatosFinancierosCandidato(p);
 
-                if (dias >= 3) {
-                    if (!p.comisionLiquidada && fin.montoComision > 0) {
-                        comisionesLibMonto += fin.montoComision;
-                        comisionesLibCount++;
-                    }
-                } else {
-                    if (fin.montoComision > 0) {
-                        comisionesPendMonto += fin.montoComision;
-                        comisionesPendCount++;
+                if (dias !== null) {
+                    if (dias >= 3) {
+                        if (!p.comisionLiquidada && fin.montoComision > 0) {
+                            comisionesLibMonto += fin.montoComision;
+                            comisionesLibCount++;
+                        }
+                    } else {
+                        if (fin.montoComision > 0) {
+                            comisionesPendMonto += fin.montoComision;
+                            comisionesPendCount++;
+                        }
                     }
                 }
 
@@ -1106,7 +1389,7 @@
                     ingresoBrutoTotal += fin.tarifaCliente;
                     utilidadNetaTotal += fin.utilidadNeta;
 
-                    if (dias >= fin.diasGarantia) {
+                    if (dias !== null && dias >= fin.diasGarantia) {
                         if (fin.tarifaCliente > 0) {
                             facturableLibMonto += fin.tarifaCliente;
                             facturableLibCount++;
@@ -1137,29 +1420,29 @@
             document.getElementById('kpiMargenPromedio').textContent = `Margen operativo: ${pctMargen}%`;
         }
 
-        // RENDERIZAR PESTAÑA 1 (PRE-NÓMINA STAFF)
+        // RENDERIZAR PESTAÑA 1 (PRE-NÓMINA STAFF - DÍA 0 = CONTRATADO)
         function renderizarPrenomina() {
             const tbody = document.getElementById('tbodyPrenomina');
             tbody.innerHTML = "";
 
             const busq = document.getElementById('buscPrenomina').value.toLowerCase().trim();
             const filtroEst = document.getElementById('filtroEstadoComision').value;
-
-            const estadosLaborando = ['Contratado', 'Trabajando', 'Proceso Terminado'];
+            const hoyStr = obtenerFechaHoyStr();
             let count = 0;
 
             Object.entries(todosPostulantes).forEach(([id, p]) => {
-                const est = (p.estatus || p.status || '');
-                if (!estadosLaborando.includes(est)) return;
+                if (!p) return;
+                const est = normalizarEstatus(p.estatus || p.status);
+                if (!ESTATUS_FACTURABLES_HABILITADOS.includes(est)) return;
+                if (estatusFiltroActivo && est !== estatusFiltroActivo) return;
                 if (!cumpleFiltroPeriodoContable(p)) return;
 
                 const recId = p.reclutadorId || p.agenteId || "";
                 const recData = catalogoUsuarios[recId] || {};
                 const recNombre = recData.nombre || p.reclutadorNombre || p.asesor || "Sin Asesor";
 
-                const fechaRef = p.fechaIngreso || p.fechaContratacion || p.diaEntrevista || p.fechaRegistro || "";
-                const dias = calcularDiasEnPlanta(fechaRef);
-                const fechaCorta = normalizarFechaIso(fechaRef) || (fechaRef ? fechaRef.split(' ')[0] : "Pendiente");
+                const fechaContratadoIso = obtenerFechaBaseContratacion(p);
+                const dias = calcularDiasDesdeContratacion(fechaContratadoIso);
 
                 const tieneBanco = Boolean(recData.datosBancarios?.clabeInterbancaria && recData.datosBancarios?.clabeInterbancaria.length === 18);
                 const comisionLiquidada = p.comisionLiquidada === true;
@@ -1167,21 +1450,29 @@
 
                 let estadoComision = "PENDIENTE";
                 if (comisionLiquidada) estadoComision = "LIQUIDADA";
+                else if (dias === null) estadoComision = "SIN_FECHA";
                 else if (fin.montoComision <= 0) estadoComision = "SIN_TARIFA";
                 else if (dias >= 3) estadoComision = "LIBERADA";
 
                 if (filtroEst !== "TODOS" && estadoComision !== filtroEst) return;
 
                 if (busq) {
-                    const str = `${p.nombre || ''} ${p.curp || ''} ${recNombre} ${p.empresa || ''}`.toLowerCase();
+                    const str = `${p.nombre || ''} ${p.curp || ''} ${recNombre} ${p.empresa || ''} ${p.comentariosFaltantes || ''}`.toLowerCase();
                     if (!str.includes(busq)) return;
                 }
 
                 count++;
 
+                const tieneComentario = !!(p.comentariosFaltantes && p.comentariosFaltantes.trim().length > 0);
+                const attrsTooltipNombre = tieneComentario
+                    ? `class="font-bold text-white nombre-con-comentario" onmouseenter="mostrarTooltipExcel(event, '${escapeHtml(id)}')" onmousemove="posicionarTooltipExcel(event)" onmouseleave="ocultarTooltipExcel()"`
+                    : `class="font-bold text-white"`;
+
                 let badgeEstado = '';
                 if (estadoComision === "LIQUIDADA") {
-                    badgeEstado = `<span class="bg-blue-500/20 text-blue-300 border border-blue-500/40 px-2 py-0.5 rounded font-mono font-bold">✔️ Pagada (${p.corteFolio || 'Corte'})</span>`;
+                    badgeEstado = `<span class="bg-blue-500/20 text-blue-300 border border-blue-500/40 px-2 py-0.5 rounded font-mono font-bold">✔️ Pagada (${escapeHtml(p.corteFolio || 'Corte')})</span>`;
+                } else if (estadoComision === "SIN_FECHA") {
+                    badgeEstado = `<span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded font-mono font-bold">📅 Falta Fecha Contrato</span>`;
                 } else if (estadoComision === "SIN_TARIFA") {
                     badgeEstado = `<span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded font-mono font-bold">⚠️ Sin Tarifa ($0)</span>`;
                 } else if (estadoComision === "LIBERADA") {
@@ -1197,14 +1488,14 @@
                 let desgloseComisionHTML = "";
                 if (fin.bonoExtra > 0) {
                     desgloseComisionHTML = `
-                        <div class="text-[10px] text-amber-300 font-mono font-bold mt-0.5" title="${fin.motivoAjuste}">
+                        <div class="text-[10px] text-amber-300 font-mono font-bold mt-0.5" title="${escapeHtml(fin.motivoAjuste)}">
                             <i class="fas fa-gift"></i> Base $${fin.comisionBase.toLocaleString('es-MX')} + $${fin.bonoExtra.toLocaleString('es-MX')} bono
                         </div>
                     `;
                 } else if (fin.montoComision <= 0) {
-                    desgloseComisionHTML = `<div class="text-[10px] text-rose-400 font-bold">${fin.etiquetaEsquema}</div>`;
+                    desgloseComisionHTML = `<div class="text-[10px] text-rose-400 font-bold">${escapeHtml(fin.etiquetaEsquema)}</div>`;
                 } else {
-                    desgloseComisionHTML = `<div class="text-[10px] text-slate-400">${fin.etiquetaEsquema}</div>`;
+                    desgloseComisionHTML = `<div class="text-[10px] text-slate-400">${escapeHtml(fin.etiquetaEsquema)}</div>`;
                 }
 
                 let celdaBovedaFin = "";
@@ -1226,7 +1517,7 @@
                 let btnEditarHtml = "";
                 if (!comisionLiquidada && usuarioSesion.puedeEditarFinanzas) {
                     btnEditarHtml = `
-                        <button onclick="abrirModalEditorFinanciero('${id}')" class="bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 px-2.5 py-1 rounded-lg font-mono font-bold text-[11px] transition" title="Editar cobro al cliente, comisión base o bono">
+                        <button onclick="abrirModalEditorFinanciero('${escapeHtml(id)}')" class="bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 px-2.5 py-1 rounded-lg font-mono font-bold text-[11px] transition" title="Editar cobro al cliente, comisión base o bono">
                             <i class="fas fa-pen-to-square"></i> Editar
                         </button>
                     `;
@@ -1234,29 +1525,39 @@
 
                 let btnLiquidarHtml = "";
                 if (estadoComision === "LIBERADA") {
-                    btnLiquidarHtml = `<button onclick="liquidarComisionStaff('${id}', '${recId}', ${fin.montoComision}, ${fin.comisionBase}, ${fin.bonoExtra}, ${fin.tarifaCliente}, '${(p.nombre || '').replace(/'/g, "\\'")}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg font-mono font-bold text-[11px] transition shadow">Liquidar</button>`;
+                    btnLiquidarHtml = `<button onclick="liquidarComisionStaff('${escapeHtml(id)}', '${escapeHtml(recId)}', ${fin.montoComision}, ${fin.comisionBase}, ${fin.bonoExtra}, ${fin.tarifaCliente}, '${escapeHtml((p.nombre || '').replace(/'/g, "\\'"))}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg font-mono font-bold text-[11px] transition shadow">Liquidar</button>`;
                 } else if (estadoComision === "LIQUIDADA") {
                     btnLiquidarHtml = `<span class="text-slate-500 font-mono text-[11px]">Archivado</span>`;
+                } else if (estadoComision === "SIN_FECHA") {
+                    btnLiquidarHtml = `<span class="text-amber-400 font-mono text-[10px]">Asigna Fecha</span>`;
                 } else if (estadoComision === "SIN_TARIFA") {
                     btnLiquidarHtml = `<span class="text-rose-400 font-mono text-[10px]" title="Configura la comisión en M5 o edítala aquí">Bloqueado ($0)</span>`;
                 } else {
                     btnLiquidarHtml = `<span class="text-slate-500 font-mono text-[11px]">En Espera</span>`;
                 }
 
+                const celdaFechaContratado = (!comisionLiquidada && usuarioSesion.puedeEditarFinanzas)
+                    ? `<input type="date" value="${fechaContratadoIso}" max="${hoyStr}" onchange="actualizarFechaContratacionFinanzas('${escapeHtml(id)}', this.value)" title="Fecha inicial Contratado (Día 0)" class="almanaque-premium">`
+                    : `<span class="font-mono text-slate-300">${fechaContratadoIso || 'Sin fecha'}</span>`;
+
+                const diasTexto = (dias !== null) ? `${dias} días` : '—';
+                const diasClase = (dias !== null && dias >= 3) ? 'text-emerald-400' : 'text-amber-400';
+
                 tbody.innerHTML += `
                     <tr class="hover:bg-slate-800/30 transition">
                         <td class="p-3.5">
-                            <div class="font-bold text-white">${p.nombre || 'Candidato'}</div>
-                            <div class="text-[11px] text-amber-300 font-mono">${p.curp || 'S/CURP'}</div>
+                            <div><span ${attrsTooltipNombre}>${escapeHtml(p.nombre || 'Candidato')}</span></div>
+                            <div class="text-[11px] text-amber-300 font-mono">${escapeHtml(p.curp || 'S/CURP')}</div>
+                            <div class="mt-1">${badgeEstatusM3Html(est, p)}</div>
                         </td>
                         <td class="p-3.5">
-                            <div class="text-cyber-accent font-bold">${p.empresa || 'Empresa'}</div>
-                            <div class="text-slate-400 text-[11px]">${p.nombreVacante || p.vacante || 'Puesto'}</div>
+                            <div class="text-cyber-accent font-bold">${escapeHtml(p.empresa || 'Empresa')}</div>
+                            <div class="text-slate-400 text-[11px]">${escapeHtml(p.nombreVacante || p.vacante || 'Puesto')}</div>
                         </td>
-                        <td class="p-3.5 font-mono text-slate-300">${fechaCorta}</td>
-                        <td class="p-3.5 text-center font-mono font-black ${dias >= 3 ? 'text-emerald-400' : 'text-amber-400'}">${dias} días</td>
+                        <td class="p-3.5">${celdaFechaContratado}</td>
+                        <td class="p-3.5 text-center font-mono font-black ${diasClase}">${diasTexto}</td>
                         <td class="p-3.5">
-                            <div class="font-bold text-slate-200">${recNombre}</div>
+                            <div class="font-bold text-slate-200">${escapeHtml(recNombre)}</div>
                             ${badgeBanco}
                         </td>
                         <td class="p-3.5 text-center font-mono">
@@ -1277,11 +1578,11 @@
 
             if (count === 0) {
                 const colspan = usuarioSesion.puedeVerTarifasCliente ? 9 : 8;
-                tbody.innerHTML = `<tr><td colspan="${colspan}" class="p-6 text-center text-slate-500 font-mono">No se encontraron prospectos para corte de comisión en el periodo seleccionado.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${colspan}" class="p-6 text-center text-slate-500 font-mono">No se encontraron prospectos en Contratado / Trabajando / Terminado para el criterio seleccionado.</td></tr>`;
             }
         }
 
-        // RENDERIZAR PESTAÑA 2 (FACTURACIÓN CLIENTES)
+        // RENDERIZAR PESTAÑA 2 (FACTURACIÓN CLIENTES - GARANTÍA DESDE CONTRATADO)
         function renderizarFacturacion() {
             if (!usuarioSesion.puedeVerTarifasCliente) return;
 
@@ -1290,45 +1591,53 @@
 
             const busq = document.getElementById('buscFacturacion').value.toLowerCase().trim();
             const filtroGarantia = document.getElementById('filtroGarantiaCliente').value;
-
-            const estadosLaborando = ['Contratado', 'Trabajando', 'Proceso Terminado'];
+            const hoyStr = obtenerFechaHoyStr();
             let count = 0;
 
             Object.entries(todosPostulantes).forEach(([id, p]) => {
-                const est = (p.estatus || p.status || '');
-                if (!estadosLaborando.includes(est)) return;
+                if (!p) return;
+                const est = normalizarEstatus(p.estatus || p.status);
+                if (!ESTATUS_FACTURABLES_HABILITADOS.includes(est)) return;
+                if (estatusFiltroActivo && est !== estatusFiltroActivo) return;
                 if (!cumpleFiltroPeriodoContable(p)) return;
 
-                const fechaRef = p.fechaIngreso || p.fechaContratacion || p.diaEntrevista || p.fechaRegistro || "";
-                const dias = calcularDiasEnPlanta(fechaRef);
-                const fechaCorta = normalizarFechaIso(fechaRef) || (fechaRef ? fechaRef.split(' ')[0] : "Pendiente");
+                const fechaContratadoIso = obtenerFechaBaseContratacion(p);
+                const dias = calcularDiasDesdeContratacion(fechaContratadoIso);
 
                 const fin = resolverDatosFinancierosCandidato(p);
                 const metaGarantia = fin.diasGarantia;
-                const esGarantiaSuperada = dias >= metaGarantia;
+                const esGarantiaSuperada = (dias !== null && dias >= metaGarantia);
                 const tieneReposicion = p.garantiaReclamada === true;
 
                 let estatusCobro = "EN_GARANTIA";
                 if (tieneReposicion) estatusCobro = "REPOSICION";
+                else if (dias === null) estatusCobro = "SIN_FECHA";
                 else if (!fin.cotizadaEnBoveda) estatusCobro = "SIN_COTIZAR";
                 else if (esGarantiaSuperada) estatusCobro = "FACTURABLE";
 
                 if (filtroGarantia !== "TODOS" && estatusCobro !== filtroGarantia) return;
 
                 if (busq) {
-                    const str = `${p.nombre || ''} ${p.empresa || ''} ${p.curp || ''}`.toLowerCase();
+                    const str = `${p.nombre || ''} ${p.empresa || ''} ${p.curp || ''} ${p.comentariosFaltantes || ''}`.toLowerCase();
                     if (!str.includes(busq)) return;
                 }
 
                 count++;
 
+                const tieneComentario = !!(p.comentariosFaltantes && p.comentariosFaltantes.trim().length > 0);
+                const attrsTooltipNombre = tieneComentario
+                    ? `class="font-bold text-slate-200 nombre-con-comentario" onmouseenter="mostrarTooltipExcel(event, '${escapeHtml(id)}')" onmousemove="posicionarTooltipExcel(event)" onmouseleave="ocultarTooltipExcel()"`
+                    : `class="font-bold text-slate-200"`;
+
                 let barraProgreso = '';
-                const pctGarantia = metaGarantia > 0 ? Math.min(100, Math.round((dias / metaGarantia) * 100)) : 100;
+                const pctGarantia = (dias !== null && metaGarantia > 0) ? Math.min(100, Math.round((dias / metaGarantia) * 100)) : 0;
 
                 if (tieneReposicion) {
                     barraProgreso = `<span class="text-rose-400 font-bold font-mono">Garantía Aplicada (Reemplazo)</span>`;
+                } else if (dias === null) {
+                    barraProgreso = `<span class="text-amber-400 font-mono text-[11px]">📅 Asigna Fecha Contrato</span>`;
                 } else if (esGarantiaSuperada) {
-                    barraProgreso = `<span class="bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 px-2 py-0.5 rounded font-mono font-bold">${metaGarantia}/${metaGarantia} días (100%)</span>`;
+                    barraProgreso = `<span class="bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 px-2 py-0.5 rounded font-mono font-bold">${dias}/${metaGarantia} días (100%)</span>`;
                 } else {
                     barraProgreso = `
                         <div class="w-32 bg-slate-800 rounded-full h-2.5 mx-auto overflow-hidden">
@@ -1339,7 +1648,7 @@
                 }
 
                 const tarifaHtml = fin.cotizadaEnBoveda
-                    ? `<span class="text-white font-bold">$${fin.tarifaCliente.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</span><div class="text-[10px] text-slate-400">${fin.origenCliente}</div>`
+                    ? `<span class="text-white font-bold">$${fin.tarifaCliente.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</span><div class="text-[10px] text-slate-400">${escapeHtml(fin.origenCliente)}</div>`
                     : `<span class="text-rose-400 font-bold">⚠️ $0.00 (Sin cotizar)</span>`;
 
                 const utilidadHtml = tieneReposicion
@@ -1347,24 +1656,29 @@
                     : `<span class="${fin.utilidadNeta >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-bold">$${fin.utilidadNeta.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</span>`;
 
                 const btnEditarCobro = (!p.comisionLiquidada && usuarioSesion.puedeEditarFinanzas)
-                    ? `<button onclick="abrirModalEditorFinanciero('${id}')" class="bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 px-2 py-1 rounded-lg font-mono text-[11px] font-bold transition" title="Editar tarifa de cobro"><i class="fas fa-pen"></i></button>`
+                    ? `<button onclick="abrirModalEditorFinanciero('${escapeHtml(id)}')" class="bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 px-2 py-1 rounded-lg font-mono text-[11px] font-bold transition" title="Editar tarifa de cobro"><i class="fas fa-pen"></i></button>`
                     : '';
 
-                const accionHtml = (!esGarantiaSuperada && !tieneReposicion)
-                    ? `<button onclick="aplicarGarantiaReposicion('${id}', '${(p.empresa || '').replace(/'/g, "\\'")}', '${(p.nombre || '').replace(/'/g, "\\'")}', ${metaGarantia})" class="bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 px-2.5 py-1 rounded-lg font-mono text-[11px] transition">Baja Prematura</button>`
-                    : (tieneReposicion ? `<span class="text-slate-500 font-mono text-[11px]">Reposición</span>` : `<span class="text-cyan-400 font-mono font-bold text-[11px]">Listo Factura</span>`);
+                const accionHtml = (!esGarantiaSuperada && !tieneReposicion && dias !== null)
+                    ? `<button onclick="aplicarGarantiaReposicion('${escapeHtml(id)}', '${escapeHtml((p.empresa || '').replace(/'/g, "\\'"))}', '${escapeHtml((p.nombre || '').replace(/'/g, "\\'"))}', ${metaGarantia})" class="bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 px-2.5 py-1 rounded-lg font-mono text-[11px] transition">Baja Prematura</button>`
+                    : (tieneReposicion ? `<span class="text-slate-500 font-mono text-[11px]">Reposición</span>` : (esGarantiaSuperada ? `<span class="text-cyan-400 font-mono font-bold text-[11px]">Listo Factura</span>` : `<span class="text-slate-500 font-mono text-[11px]">—</span>`));
+
+                const celdaFechaContratado = (!p.comisionLiquidada && usuarioSesion.puedeEditarFinanzas)
+                    ? `<input type="date" value="${fechaContratadoIso}" max="${hoyStr}" onchange="actualizarFechaContratacionFinanzas('${escapeHtml(id)}', this.value)" title="Fecha inicial Contratado (Día 0)" class="almanaque-premium">`
+                    : `<span class="font-mono text-slate-300">${fechaContratadoIso || 'Sin fecha'}</span>`;
 
                 tbody.innerHTML += `
                     <tr class="hover:bg-slate-800/30 transition">
                         <td class="p-3.5">
-                            <div class="font-bold text-white">${p.empresa || 'Empresa Cliente'}</div>
-                            <div class="text-slate-400 text-[11px]">${p.nombreVacante || p.vacante || 'Puesto'}</div>
+                            <div class="font-bold text-white">${escapeHtml(p.empresa || 'Empresa Cliente')}</div>
+                            <div class="text-slate-400 text-[11px]">${escapeHtml(p.nombreVacante || p.vacante || 'Puesto')}</div>
                         </td>
                         <td class="p-3.5">
-                            <div class="font-bold text-slate-200">${p.nombre || 'Candidato'}</div>
-                            <div class="text-[11px] text-slate-400 font-mono">${p.curp || 'S/CURP'}</div>
+                            <div><span ${attrsTooltipNombre}>${escapeHtml(p.nombre || 'Candidato')}</span></div>
+                            <div class="text-[11px] text-slate-400 font-mono">${escapeHtml(p.curp || 'S/CURP')}</div>
+                            <div class="mt-1">${badgeEstatusM3Html(est, p)}</div>
                         </td>
-                        <td class="p-3.5 font-mono text-slate-300">${fechaCorta}</td>
+                        <td class="p-3.5">${celdaFechaContratado}</td>
                         <td class="p-3.5 text-center">${barraProgreso}</td>
                         <td class="p-3.5 text-center font-mono">${tarifaHtml}</td>
                         <td class="p-3.5 text-center font-mono">${utilidadHtml}</td>
@@ -1380,7 +1694,7 @@
             });
 
             if (count === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-500 font-mono">No se encontraron cuentas para facturación en el periodo seleccionado.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-500 font-mono">No se encontraron cuentas para facturación en el criterio seleccionado.</td></tr>`;
             }
         }
 
@@ -1413,19 +1727,19 @@
                 tbody.innerHTML += `
                     <tr class="hover:bg-slate-800/30 transition">
                         <td class="p-3.5">
-                            <div class="font-bold text-white">${u.nombre || 'Asesor'}</div>
-                            <div class="text-[11px] text-slate-400 font-mono">${u.email || ''}</div>
+                            <div class="font-bold text-white">${escapeHtml(u.nombre || 'Asesor')}</div>
+                            <div class="text-[11px] text-slate-400 font-mono">${escapeHtml(u.email || '')}</div>
                         </td>
                         <td class="p-3.5 font-mono text-[11px]">
-                            <div class="text-slate-300">${u.nombreRol || 'Reclutador'}</div>
+                            <div class="text-slate-300">${escapeHtml(u.nombreRol || 'Reclutador')}</div>
                             <div class="${colorTab} font-bold">${tabuladorTxt}</div>
                         </td>
-                        <td class="p-3.5 font-bold text-cyber-accent">${banco}</td>
-                        <td class="p-3.5 font-mono font-bold text-white tracking-wider">${clabe}</td>
-                        <td class="p-3.5 font-mono text-slate-300 uppercase">${rfc}</td>
+                        <td class="p-3.5 font-bold text-cyber-accent">${escapeHtml(banco)}</td>
+                        <td class="p-3.5 font-mono font-bold text-white tracking-wider">${escapeHtml(clabe)}</td>
+                        <td class="p-3.5 font-mono text-slate-300 uppercase">${escapeHtml(rfc)}</td>
                         <td class="p-3.5 text-center">${badgeBancario}</td>
                         <td class="p-3.5 text-center">
-                            <button onclick="abrirModalBanco('${uid}', '${(u.nombre || 'Asesor').replace(/'/g, "\\'")}')" class="bg-cyber-cyan/20 hover:bg-cyber-cyan text-cyber-cyan hover:text-slate-950 p-2 rounded-xl transition" title="Editar Cuenta">
+                            <button onclick="abrirModalBanco('${escapeHtml(uid)}', '${escapeHtml((u.nombre || 'Asesor').replace(/'/g, "\\'"))}')" class="bg-cyber-cyan/20 hover:bg-cyber-cyan text-cyber-cyan hover:text-slate-950 p-2 rounded-xl transition" title="Editar Cuenta">
                                 <i class="fas fa-pen text-xs"></i>
                             </button>
                         </td>
@@ -1567,21 +1881,22 @@
             }
         }
 
-        // EXPORTADOR DE LAYOUT BANCARIO ESTÁNDAR TXT (RESPETA PERIODO)
+        // EXPORTADOR DE LAYOUT BANCARIO ESTÁNDAR TXT (RESPETA PERIODO Y DÍA 0 CONTRATADO)
         function exportarLayoutBancarioComisiones() {
             let lineasTxt = [];
-            const estadosLaborando = ['Contratado', 'Trabajando', 'Proceso Terminado'];
 
             Object.values(todosPostulantes).forEach(p => {
-                const est = (p.estatus || p.status || '');
-                if (!estadosLaborando.includes(est)) return;
+                if (!p) return;
+                const est = normalizarEstatus(p.estatus || p.status);
+                if (!ESTATUS_FACTURABLES_HABILITADOS.includes(est)) return;
+                if (estatusFiltroActivo && est !== estatusFiltroActivo) return;
                 if (!cumpleFiltroPeriodoContable(p)) return;
 
-                const fechaRef = p.fechaIngreso || p.fechaContratacion || p.diaEntrevista || p.fechaRegistro;
-                const dias = calcularDiasEnPlanta(fechaRef);
+                const fechaContratadoIso = obtenerFechaBaseContratacion(p);
+                const dias = calcularDiasDesdeContratacion(fechaContratadoIso);
                 const fin = resolverDatosFinancierosCandidato(p);
 
-                if (dias >= 3 && !p.comisionLiquidada && fin.montoComision > 0) {
+                if (dias !== null && dias >= 3 && !p.comisionLiquidada && fin.montoComision > 0) {
                     const rec = catalogoUsuarios[p.reclutadorId] || {};
                     const clabe = rec.datosBancarios?.clabeInterbancaria || "000000000000000000";
                     const monto = fin.montoComision.toFixed(2);
@@ -1605,26 +1920,29 @@
 
         function exportarExcelPrenomina() {
             const data = [];
-            const estadosLaborando = ['Contratado', 'Trabajando', 'Proceso Terminado'];
 
             Object.values(todosPostulantes).forEach(p => {
-                const est = (p.estatus || p.status || '');
-                if (!estadosLaborando.includes(est)) return;
+                if (!p) return;
+                const est = normalizarEstatus(p.estatus || p.status);
+                if (!ESTATUS_FACTURABLES_HABILITADOS.includes(est)) return;
+                if (estatusFiltroActivo && est !== estatusFiltroActivo) return;
                 if (!cumpleFiltroPeriodoContable(p)) return;
 
                 const rec = catalogoUsuarios[p.reclutadorId] || {};
-                const fechaRef = p.fechaIngreso || p.fechaContratacion || p.diaEntrevista || p.fechaRegistro;
-                const dias = calcularDiasEnPlanta(fechaRef);
+                const fechaContratadoIso = obtenerFechaBaseContratacion(p);
+                const dias = calcularDiasDesdeContratacion(fechaContratadoIso);
                 const fin = resolverDatosFinancierosCandidato(p);
 
                 const fila = {
                     "Candidato": p.nombre,
                     "CURP": p.curp,
+                    "Estatus_Actual": est,
                     "Empresa": p.empresa,
                     "Vacante": p.nombreVacante || p.vacante,
-                    "Fecha_Ingreso": normalizarFechaIso(fechaRef) || '',
+                    "Fecha_Contratado_Dia0": fechaContratadoIso || '',
+                    "Fecha_Trabajando": obtenerFechaTrabajandoIso(p) || '',
                     "Fecha_Liquidacion": normalizarFechaIso(p.fechaLiquidacion) || '',
-                    "Dias_Laborados": dias,
+                    "Dias_Desde_Contratado": dias !== null ? dias : '',
                     "Asesor_Titular": rec.nombre || p.reclutadorNombre || "Sin Asignar",
                     "Esquema_Comision": fin.etiquetaEsquema,
                     "Banco": rec.datosBancarios?.banco || "Sin Banco",
@@ -1633,7 +1951,8 @@
                     "Bono_Extra": fin.bonoExtra,
                     "Motivo_Ajuste": fin.motivoAjuste || "",
                     "Total_Pago_Asesor": fin.montoComision,
-                    "Estado_Comision": p.comisionLiquidada ? "Pagada" : (fin.montoComision <= 0 ? "Sin Tarifa ($0)" : (dias >= 3 ? "Aprobada (≥3d)" : "En Espera (<3d)"))
+                    "Comentarios_Faltantes": p.comentariosFaltantes || "",
+                    "Estado_Comision": p.comisionLiquidada ? "Pagada" : (dias === null ? "Sin Fecha Contrato" : (fin.montoComision <= 0 ? "Sin Tarifa ($0)" : (dias >= 3 ? "Aprobada (≥3d)" : "En Espera (<3d)")))
                 };
 
                 if (usuarioSesion.puedeVerTarifasCliente) {
@@ -1660,15 +1979,16 @@
                 return alert("Acceso restringido a reportes de facturación.");
             }
             const data = [];
-            const estadosLaborando = ['Contratado', 'Trabajando', 'Proceso Terminado'];
 
             Object.values(todosPostulantes).forEach(p => {
-                const est = (p.estatus || p.status || '');
-                if (!estadosLaborando.includes(est)) return;
+                if (!p) return;
+                const est = normalizarEstatus(p.estatus || p.status);
+                if (!ESTATUS_FACTURABLES_HABILITADOS.includes(est)) return;
+                if (estatusFiltroActivo && est !== estatusFiltroActivo) return;
                 if (!cumpleFiltroPeriodoContable(p)) return;
 
-                const fechaRef = p.fechaIngreso || p.fechaContratacion || p.diaEntrevista || p.fechaRegistro;
-                const dias = calcularDiasEnPlanta(fechaRef);
+                const fechaContratadoIso = obtenerFechaBaseContratacion(p);
+                const dias = calcularDiasDesdeContratacion(fechaContratadoIso);
                 const fin = resolverDatosFinancierosCandidato(p);
 
                 data.push({
@@ -1676,14 +1996,17 @@
                     "Vacante": p.nombreVacante || p.vacante,
                     "Candidato": p.nombre,
                     "CURP": p.curp,
-                    "Fecha_Contrato": normalizarFechaIso(fechaRef) || '',
-                    "Dias_En_Planta": dias,
+                    "Estatus_Actual": est,
+                    "Fecha_Contratado_Dia0": fechaContratadoIso || '',
+                    "Fecha_Trabajando": obtenerFechaTrabajandoIso(p) || '',
+                    "Dias_Desde_Contratado": dias !== null ? dias : '',
                     "Garantia_Pactada_Dias": fin.diasGarantia,
                     "Tarifa_Facturable": fin.tarifaCliente,
                     "Comision_Total_Reclutador": fin.montoComision,
                     "Utilidad_Neta": p.garantiaReclamada ? 0 : fin.utilidadNeta,
-                    "Cumplio_Garantia": dias >= fin.diasGarantia ? "SÍ" : "NO",
-                    "Estatus_Factura": p.garantiaReclamada ? "Reposicion_Sin_Costo" : (!fin.cotizadaEnBoveda ? "Sin_Cotizar" : (dias >= fin.diasGarantia ? "Facturable" : "En_Garantia"))
+                    "Comentarios_Faltantes": p.comentariosFaltantes || "",
+                    "Cumplio_Garantia": (dias !== null && dias >= fin.diasGarantia) ? "SÍ" : "NO",
+                    "Estatus_Factura": p.garantiaReclamada ? "Reposicion_Sin_Costo" : (dias === null ? "Sin_Fecha_Contrato" : (!fin.cotizadaEnBoveda ? "Sin_Cotizar" : (dias >= fin.diasGarantia ? "Facturable" : "En_Garantia")))
                 });
             });
 
