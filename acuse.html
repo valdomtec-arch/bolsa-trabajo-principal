@@ -28,6 +28,9 @@
             --success-color: #166534;
             --success-bg: #f0fdf4;
             --success-border: #bbf7d0;
+            --amber-color: #92400e;
+            --amber-bg: #fffbeb;
+            --amber-border: #fde68a;
             --green-wa: #22c55e;
             --green-wa-hover: #16a34a;
         }
@@ -112,7 +115,8 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
+            flex-wrap: wrap;
+            gap: 10px;
             background: var(--success-bg);
             border: 1px solid var(--success-border);
             color: var(--success-color);
@@ -130,6 +134,25 @@
 
         .banner-cita-info i {
             font-size: 1.25rem;
+        }
+
+        .badges-right-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .estatus-tag {
+            background: #1e3a8a;
+            color: #ffffff;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            white-space: nowrap;
         }
 
         .folio-tag {
@@ -166,6 +189,20 @@
             border: 1px solid #edf2f7;
             padding: 8px 11px;
             border-radius: 8px;
+        }
+
+        .info-card-amber {
+            background: var(--amber-bg);
+            border: 1px solid var(--amber-border);
+        }
+
+        .info-card-amber .info-label {
+            color: var(--amber-color);
+        }
+
+        .info-card-amber .info-value {
+            color: #78350f;
+            white-space: pre-wrap;
         }
 
         .info-label {
@@ -340,6 +377,12 @@
                 margin-bottom: 10px !important;
             }
 
+            .estatus-tag {
+                background: #ffffff !important;
+                color: #000000 !important;
+                border: 1px solid #000000 !important;
+            }
+
             .info-grid {
                 grid-template-columns: 1fr 1fr !important;
                 gap: 6px 10px !important;
@@ -401,16 +444,19 @@
 
             <div class="ticket-body">
                 
-                <!-- BANNER CITA PROGRAMADA -->
+                <!-- BANNER CITA PROGRAMADA + ESTATUS OPERATIVO -->
                 <div class="banner-cita">
                     <div class="banner-cita-info">
                         <i class="fa-solid fa-calendar-check"></i>
                         <div>
-                            <span style="font-size:0.7rem; text-transform:uppercase; font-weight:700; display:block; opacity:0.85;">Cita Confirmada:</span>
+                            <span id="lblTituloBannerFecha" style="font-size:0.7rem; text-transform:uppercase; font-weight:700; display:block; opacity:0.85;">Cita Confirmada:</span>
                             <strong id="lblFechaHoraCita" style="font-size:0.95rem;">—</strong>
                         </div>
                     </div>
-                    <div class="folio-tag" id="lblFolioBadge">FOLIO: —</div>
+                    <div class="badges-right-group">
+                        <span class="estatus-tag" id="lblEstatusBadge">POSTULADO</span>
+                        <div class="folio-tag" id="lblFolioBadge">FOLIO: —</div>
+                    </div>
                 </div>
 
                 <!-- REJILLA DE INFORMACIÓN -->
@@ -450,8 +496,14 @@
                         <div class="info-value" id="lblRuta">—</div>
                     </div>
 
+                    <!-- BLOQUE DE DOCUMENTACIÓN POR ENTREGAR (VISIBLE SI EXISTE comentariosFaltantes) -->
+                    <div class="info-card-item info-card-amber grid-col-full" id="boxDocumentacionFaltante" style="display: none;">
+                        <span class="info-label"><i class="fa-solid fa-clipboard-list me-1"></i> Documentación por Entregar / Observaciones</span>
+                        <div class="info-value" id="lblDocumentacionFaltante">—</div>
+                    </div>
+
                     <div class="info-card-item grid-col-full">
-                        <span class="info-label"><i class="fa-regular fa-clock me-1"></i> Fecha y Registro de Sistema</span>
+                        <span class="info-label"><i class="fa-regular fa-clock me-1"></i> Trazabilidad y Registro de Sistema</span>
                         <div class="info-value" id="lblFechaRegistro" style="font-weight: 500; font-size: 0.8rem; color: var(--text-muted);">—</div>
                     </div>
                 </div>
@@ -471,9 +523,9 @@
                         <i class="fa-solid fa-file-pdf"></i> Imprimir o Guardar PDF
                     </button>
                     
-                    <a href="#" class="btn-action btn-wa" id="btnWhatsapp" target="_blank">
+                    <button type="button" class="btn-action btn-wa" id="btnWhatsapp">
                         <i class="fa-brands fa-whatsapp"></i> Contactar a mi Asesor
-                    </a>
+                    </button>
                 </div>
 
             </div>
@@ -504,9 +556,73 @@
         const paramVacante = urlParams.get('vacante') || '';
         const paramEmpresa = urlParams.get('empresa') || '';
 
-        function renderizarDatos(data, folioId) {
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function extraerTelefono10Digitos(tel) {
+            if (!tel) return "";
+            const d = String(tel).replace(/\D/g, '');
+            if (d.length < 10) return "";
+            return d.slice(-10);
+        }
+
+        function sanitizarTelefonoUniversal(tel) {
+            const d10 = extraerTelefono10Digitos(tel);
+            return d10 ? ("52" + d10) : ADMIN_WHATSAPP;
+        }
+
+        function dispararWhatsAppDirecto(telefono, mensaje) {
+            const num = sanitizarTelefonoUniversal(telefono);
+            const msgEnc = encodeURIComponent(mensaje);
+            const uriApp = `whatsapp://send?phone=${num}&text=${msgEnc}`;
+            const uriWeb = `https://web.whatsapp.com/send?phone=${num}&text=${msgEnc}`;
+
+            const esDispositivoMovil = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+            if (esDispositivoMovil) {
+                window.location.href = uriApp;
+            } else {
+                const ventana = window.open(uriApp, '_self');
+                setTimeout(() => {
+                    if (!ventana || ventana.closed) {
+                        window.open(uriWeb, '_blank', 'noopener,noreferrer');
+                    }
+                }, 400);
+            }
+        }
+
+        function extraerFechaEstandar(valorFecha) {
+            if (!valorFecha) return "";
+            const str = String(valorFecha).trim();
+            const matchIso = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+            if (matchIso) return `${matchIso[1]}-${matchIso[2].padStart(2, '0')}-${matchIso[3].padStart(2, '0')}`;
+            const d = new Date(str);
+            if (!isNaN(d.getTime())) {
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            }
+            return str;
+        }
+
+        function renderizarDatos(data, folioId, esHistorico = false) {
             const loadingBox = document.getElementById('loadingBox');
             const ticketCard = document.getElementById('ticketCard');
+
+            const estatusActual = (data.estatus || data.status || (esHistorico ? (data.causaDescarte || 'Archivado') : 'Postulado')).toString().trim();
+            const estatusBadge = document.getElementById('lblEstatusBadge');
+            estatusBadge.innerText = esHistorico ? `HISTÓRICO • ${estatusActual}` : estatusActual;
+
+            if (estatusActual.toLowerCase().includes('trabajando') || estatusActual.toLowerCase().includes('contratad')) {
+                estatusBadge.style.background = '#15803d';
+            } else if (esHistorico || estatusActual.toLowerCase().includes('no apto') || estatusActual.toLowerCase().includes('declinante')) {
+                estatusBadge.style.background = '#991b1b';
+            } else {
+                estatusBadge.style.background = '#1e3a8a';
+            }
 
             document.getElementById('lblFolioBadge').innerText = `FOLIO: ${data.id || folioId || 'REGISTRADO'}`;
             document.getElementById('lblNombre').innerText = data.nombreCompleto || data.nombre || data.candidato || 'Candidato Registrado';
@@ -523,16 +639,50 @@
                 textoTransporte = `${ruta} (Parada: ${parada})`;
             }
             document.getElementById('lblRuta').innerText = textoTransporte;
-            document.getElementById('lblFechaRegistro').innerText = data.ultimaActualizacion || data.fechaRegistro || new Date().toLocaleString();
 
-            // Horario consolidado dinámico
-            const fecha = data.fechaEntrevista || (data.diaEntrevista ? data.diaEntrevista.split(" ")[0] : 'Por confirmar');
-            const hora = data.horaEntrevista || (data.diaEntrevista && data.diaEntrevista.includes(" ") ? data.diaEntrevista.split(" ").slice(1).join(" ") : '');
-            document.getElementById('lblFechaHoraCita').innerText = `${fecha}${hora ? ' a las ' + hora : ''}`;
+            // Documentación por entregar (comentariosFaltantes)
+            const boxDocFaltante = document.getElementById('boxDocumentacionFaltante');
+            const lblDocFaltante = document.getElementById('lblDocumentacionFaltante');
+            const textoFaltantes = (data.comentariosFaltantes || '').toString().trim();
+            if (textoFaltantes.length > 0) {
+                lblDocFaltante.innerText = textoFaltantes;
+                boxDocFaltante.style.display = 'block';
+            } else {
+                boxDocFaltante.style.display = 'none';
+            }
 
-            // Asesor titular y WhatsApp directo del asesor
+            // Trazabilidad consolidada de fechas
+            const partesFechas = [];
+            const fReg = extraerFechaEstandar(data.fechaRegistro);
+            const fCont = extraerFechaEstandar(data.fechaContratacion);
+            const fTrab = extraerFechaEstandar(data.fechaTrabajando);
+            if (fReg) partesFechas.push(`Alta: ${fReg}`);
+            if (fCont) partesFechas.push(`Contratación: ${fCont}`);
+            if (fTrab) partesFechas.push(`Inicio Trabajando: ${fTrab}`);
+            if (partesFechas.length === 0) {
+                partesFechas.push(data.ultimaActualizacion || new Date().toLocaleDateString('es-MX'));
+            }
+            document.getElementById('lblFechaRegistro').innerText = partesFechas.join('  |  ');
+
+            // Banner superior: si ya está Trabajando o Contratado, mostrar su fecha de ingreso; si no, la cita
+            const lblTituloBanner = document.getElementById('lblTituloBannerFecha');
+            const lblValorBanner = document.getElementById('lblFechaHoraCita');
+            if (estatusActual.toLowerCase().includes('trabajando') && fTrab) {
+                lblTituloBanner.innerText = 'Fecha de Inicio Trabajando:';
+                lblValorBanner.innerText = fTrab;
+            } else if (estatusActual.toLowerCase().includes('contratad') && fCont) {
+                lblTituloBanner.innerText = 'Fecha de Contratación Confirmada:';
+                lblValorBanner.innerText = fCont;
+            } else {
+                lblTituloBanner.innerText = 'Cita Confirmada:';
+                const fecha = data.fechaEntrevista || (data.diaEntrevista ? data.diaEntrevista.split(" ")[0] : 'Por confirmar');
+                const hora = data.horaEntrevista || (data.diaEntrevista && data.diaEntrevista.includes(" ") ? data.diaEntrevista.split(" ").slice(1).join(" ") : '');
+                lblValorBanner.innerText = `${fecha}${hora ? ' a las ' + hora : ''}`;
+            }
+
+            // Asesor titular y WhatsApp directo nativo
             let nombreAsesor = data.atendidoPor || data.asesor || data.reclutadorNombre;
-            let numWhatsApp = ADMIN_WHATSAPP;
+            let telAsesorRaw = data.telefonoAsesor || ADMIN_WHATSAPP;
 
             if (!nombreAsesor || nombreAsesor === "Pendiente de Asignación") {
                 document.getElementById('lblAsesor').innerText = "Pendiente de Asignación";
@@ -540,19 +690,17 @@
             } else {
                 document.getElementById('lblAsesor').innerText = nombreAsesor;
                 document.getElementById('lblAsesor').style.color = "var(--primary-accent)";
-                if (data.telefonoAsesor) {
-                    const telLimpio = String(data.telefonoAsesor).replace(/\D/g, '');
-                    numWhatsApp = telLimpio.startsWith('52') ? telLimpio : `52${telLimpio}`;
-                }
             }
 
             const mensajeWA = `*Hola!* 🙋‍♂️\n` +
                 `Presento mi acuse oficial de postulación para *${data.puesto || data.vacante || paramVacante || 'la vacante'}* en *${data.empresa || paramEmpresa || 'la empresa'}*.\n` +
                 `• *Folio:* ${data.id || folioId}\n` +
-                `• *Candidato:* ${data.nombreCompleto || data.nombre || 'Candidato'}\n\n` +
+                `• *Candidato:* ${data.nombreCompleto || data.nombre || 'Candidato'}\n` +
+                `• *Estatus:* ${estatusActual}\n\n` +
                 `Enlace a mi comprobante en vivo:\n${window.location.href}`;
 
-            document.getElementById('btnWhatsapp').href = `https://api.whatsapp.com/send?phone=${numWhatsApp}&text=${encodeURIComponent(mensajeWA)}`;
+            const btnWa = document.getElementById('btnWhatsapp');
+            btnWa.onclick = () => dispararWhatsAppDirecto(telAsesorRaw, mensajeWA);
 
             // GENERACIÓN DE CÓDIGO QR BLINDADA
             try {
@@ -578,7 +726,7 @@
             ticketCard.style.display = 'block';
         }
 
-        // ESCUCHA REACTIVA EN TIEMPO REAL: REACCIONA INMEDIATAMENTE ANTE CUALQUIER EDICIÓN EN M3
+        // ESCUCHA REACTIVA EN TIEMPO REAL (POSTULANTES ACTIVOS + RESPALDO EN HISTÓRICO)
         function cargarAcuse() {
             const loadingBox = document.getElementById('loadingBox');
 
@@ -590,21 +738,27 @@
                 return;
             }
 
-            // Escucha activa con .on('value')
             db.ref(`postulantes/${folioParam}`).on('value', (snapshot) => {
                 if (snapshot.exists()) {
-                    renderizarDatos(snapshot.val(), folioParam);
+                    renderizarDatos(snapshot.val(), folioParam, false);
                 } else {
                     db.ref('postulantes').orderByChild('id').equalTo(folioParam).once('value', (snapQuery) => {
                         if (snapQuery.exists()) {
                             const lista = snapQuery.val();
                             const key = Object.keys(lista)[0];
-                            renderizarDatos(lista[key], folioParam);
+                            renderizarDatos(lista[key], folioParam, false);
                         } else {
-                            loadingBox.innerHTML = `
-                                <i class="fa-solid fa-magnifying-glass-minus" style="font-size: 2.5rem; color: #f59e0b; margin-bottom: 12px;"></i>
-                                <h3 style="margin-bottom: 6px; font-size:1.1rem;">Folio No Localizado</h3>
-                                <p style="color: var(--text-muted); font-size: 0.85rem;">El folio "<strong>${folioParam}</strong>" no se encuentra en el servidor. Comunícate con tu asesor de selección.</p>`;
+                            // Respaldo en cartera pasiva / histórica M3.3
+                            db.ref(`postulantes_historico/${folioParam}`).once('value', (snapHist) => {
+                                if (snapHist.exists()) {
+                                    renderizarDatos(snapHist.val(), folioParam, true);
+                                } else {
+                                    loadingBox.innerHTML = `
+                                        <i class="fa-solid fa-magnifying-glass-minus" style="font-size: 2.5rem; color: #f59e0b; margin-bottom: 12px;"></i>
+                                        <h3 style="margin-bottom: 6px; font-size:1.1rem;">Folio No Localizado</h3>
+                                        <p style="color: var(--text-muted); font-size: 0.85rem;">El folio "<strong>${escapeHtml(folioParam)}</strong>" no se encuentra en el servidor. Comunícate con tu asesor de selección.</p>`;
+                                }
+                            });
                         }
                     });
                 }
@@ -616,7 +770,7 @@
                         nombre: "Candidato Registrado",
                         vacante: decodeURIComponent(paramVacante),
                         empresa: decodeURIComponent(paramEmpresa)
-                    }, folioParam);
+                    }, folioParam, false);
                 } else {
                     loadingBox.innerHTML = `
                         <i class="fa-solid fa-wifi" style="font-size: 2.5rem; color: #ef4444; margin-bottom: 12px;"></i>
