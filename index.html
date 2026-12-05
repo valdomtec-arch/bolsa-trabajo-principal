@@ -1782,6 +1782,7 @@
     let currentPage = 0;
     let itemsPerPage = 2;
     let todasLasEmpresas = {}; 
+    let mapaEmpresasCanonico = {};
     let todasLasVacantes = {};
     let todasLasRutas = {};
     let todosLosUsuarios = {};
@@ -1791,6 +1792,30 @@
     const fallbackTelefonoGuardia = "526461974763";
     let startX = 0;
     let isDragging = false;
+
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function obtenerFechaHoyStr() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function generarLinkAcuse(candidatoId) {
+        try {
+            const loc = window.location;
+            const basePath = loc.pathname.substring(0, loc.pathname.lastIndexOf('/') + 1);
+            return `${loc.origin}${basePath}acuse.html?id=${encodeURIComponent(candidatoId)}`;
+        } catch (e) {
+            return `https://valdomtec-arch.github.io/bolsa-trabajo-principal/acuse.html?id=${encodeURIComponent(candidatoId)}`;
+        }
+    }
 
     // APERTURA NATIVA DIRECTA DE WHATSAPP (SIN PÁGINAS INTERMEDIAS WEB)
     function abrirWhatsAppNativo(telefonoDestino, mensajeCodificado) {
@@ -1871,8 +1896,14 @@
             .replace(/^_|_$/g, "");
     }
 
+    function sanitizarCompacto(str) {
+        return (str || "").toString().toLowerCase().trim()
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]/g, "");
+    }
+
     function esTextoPlaceholder(valor) {
-        const key = sanitizarKey(valor).replace(/_/g, "");
+        const key = sanitizarCompacto(valor);
         if (!key) return true;
         const invalidos = new Set([
             "general", "sinempresa", "sinvacante", "empresadestino",
@@ -1900,6 +1931,32 @@
             return emp.replace(/_/g, " ").trim();
         }
         return fallbackKey ? fallbackKey.replace(/_/g, " ").toUpperCase() : "EMPRESA";
+    }
+
+    function regenerarMapaEmpresasCanonico() {
+        mapaEmpresasCanonico = {};
+        Object.entries(todasLasEmpresas).forEach(([idOriginal, emp]) => {
+            if (!emp) return;
+            const compId = sanitizarCompacto(idOriginal);
+            const nomReal = obtenerNombreComercialReal(emp, idOriginal);
+            const compNom = sanitizarCompacto(nomReal);
+            const meta = { idOriginal, data: emp, nombreComercial: nomReal };
+            if (compId) mapaEmpresasCanonico[compId] = meta;
+            if (compNom && !mapaEmpresasCanonico[compNom]) mapaEmpresasCanonico[compNom] = meta;
+        });
+    }
+
+    function resolverEmpresaPorLlave(rawKey) {
+        if (!rawKey) return null;
+        if (todasLasEmpresas[rawKey]) {
+            return {
+                idOriginal: rawKey,
+                data: todasLasEmpresas[rawKey],
+                nombreComercial: obtenerNombreComercialReal(todasLasEmpresas[rawKey], rawKey)
+            };
+        }
+        const comp = sanitizarCompacto(rawKey);
+        return mapaEmpresasCanonico[comp] || null;
     }
 
     function limpiaTexto(texto) {
@@ -1954,10 +2011,66 @@
 
         const esGlobal = (u.scope || '').toLowerCase() === 'global' || u.todasLasEmpresas === true;
         const empresasAsignadas = Array.isArray(u.empresas) ? u.empresas : [];
+        const empComp = sanitizarCompacto(empresaNormalizada);
         const tieneEmpresa = esGlobal || empresasAsignadas.includes("TODAS") ||
-            empresasAsignadas.some(e => sanitizarKey(e) === empresaNormalizada);
+            empresasAsignadas.some(e => sanitizarKey(e) === empresaNormalizada || sanitizarCompacto(e) === empComp);
 
         return tieneEmpresa;
+    }
+
+    // =========================================================================
+    // EXTRACTOR UNIVERSAL DE COORDENADAS (COMPATIBLE CON MOTOR M6 Y CATÁLOGOS)
+    // =========================================================================
+    function extraerCoordenadasParada(obj) {
+        if (!obj || typeof obj !== 'object') return null;
+
+        let lat = null;
+        let lng = null;
+
+        // 1. Propiedades numéricas o string directas (lat/lng, latitude/longitude, latitud/longitud)
+        const candLat = obj.lat ?? obj.latitude ?? obj.latitud ?? obj.y;
+        const candLng = obj.lng ?? obj.lon ?? obj.longitude ?? obj.longitud ?? obj.x;
+
+        if (candLat !== undefined && candLng !== undefined && candLat !== null && candLng !== null) {
+            lat = parseFloat(candLat);
+            lng = parseFloat(candLng);
+        }
+
+        // 2. Cadena combinada (coordenadasAbordaje, coordenadas, latlng, ubicacion, coords)
+        if (lat === null || isNaN(lat) || lng === null || isNaN(lng)) {
+            const rawStr = obj.coordenadasAbordaje || obj.coordenadas || obj.latlng || obj.coords || obj.punto || "";
+            if (typeof rawStr === 'string' && rawStr.includes(',')) {
+                const partes = rawStr.split(',');
+                if (partes.length >= 2) {
+                    lat = parseFloat(partes[0].trim());
+                    lng = parseFloat(partes[1].trim());
+                }
+            } else if (Array.isArray(rawStr) && rawStr.length >= 2) {
+                lat = parseFloat(rawStr[0]);
+                lng = parseFloat(rawStr[1]);
+            }
+        }
+
+        if (lat === null || isNaN(lat) || lng === null || isNaN(lng)) return null;
+
+        // Validación y autocorrección si vienen invertidas (México: lat ~ 14..33, lng ~ -118..-86)
+        if (lat < 0 && lng > 0 && lng >= 14 && lng <= 34 && lat >= -119 && lat <= -85) {
+            const tmp = lat;
+            lat = lng;
+            lng = tmp;
+        }
+
+        if (lat === 0 && lng === 0) return null;
+        if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+
+        return { lat, lng };
+    }
+
+    function normalizarListaObjetosFirebase(nodo) {
+        if (!nodo) return [];
+        if (Array.isArray(nodo)) return nodo.filter(Boolean);
+        if (typeof nodo === 'object') return Object.values(nodo).filter(Boolean);
+        return [];
     }
 
     // FASE 1: FILTRO RÁPIDO GEOMÉTRICO (LÍNEA RECTA)
@@ -2042,6 +2155,7 @@
 
     function obtenerPuestosEmpresa(idEmpresa) {
         const idSanitizado = sanitizarKey(idEmpresa);
+        const idCompacto = sanitizarCompacto(idEmpresa);
         const vacantesEncontradas = [];
         const nombresUnicos = new Set();
 
@@ -2080,8 +2194,11 @@
             }
         };
 
-        if (todasLasVacantes[idSanitizado]) recolectar(todasLasVacantes[idSanitizado]);
-        if (todasLasVacantes[idEmpresa]) recolectar(todasLasVacantes[idEmpresa]);
+        Object.entries(todasLasVacantes).forEach(([kNodo, vNodo]) => {
+            if (kNodo === idEmpresa || sanitizarKey(kNodo) === idSanitizado || sanitizarCompacto(kNodo) === idCompacto) {
+                recolectar(vNodo);
+            }
+        });
 
         return vacantesEncontradas;
     }
@@ -2181,12 +2298,12 @@
                     <i class="fas ${iconoBadge}"></i> ${badgeText}
                 </div>
                 <div class="img-container">
-                    <img src="${imagenEmpresa}" alt="Vacantes ${nombreEmpresa}" loading="lazy" onerror="this.src='imagen-logo.jpg'">
+                    <img src="${escapeHtml(imagenEmpresa)}" alt="Vacantes ${escapeHtml(nombreEmpresa)}" loading="lazy" onerror="this.src='imagen-logo.jpg'">
                 </div>
                 <div class="company-info-block">
-                    <span title="${nombreEmpresa}">${nombreEmpresa}</span>
-                    <a href="${urlUbicacionMaps}" target="_blank" rel="noopener noreferrer" class="location-badge-link" title="Ver dirección de ${nombreEmpresa}">
-                        <i class="fas fa-map-marker-alt"></i> ${textoMascaraUbicacion}
+                    <span title="${escapeHtml(nombreEmpresa)}">${escapeHtml(nombreEmpresa)}</span>
+                    <a href="${escapeHtml(urlUbicacionMaps)}" target="_blank" rel="noopener noreferrer" class="location-badge-link" title="Ver dirección de ${escapeHtml(nombreEmpresa)}">
+                        <i class="fas fa-map-marker-alt"></i> ${escapeHtml(textoMascaraUbicacion)}
                     </a>
                 </div>
             `;
@@ -2242,7 +2359,7 @@
                     linkBtn.className = `btn-link-semaforo ${semaforoBtnClass}`;
                     linkBtn.title = `${nombreEmpresa} — ${tooltipEstado}`;
                     linkBtn.innerHTML = `
-                        <span class="emp-name">${nombreEmpresa}</span>
+                        <span class="emp-name">${escapeHtml(nombreEmpresa)}</span>
                         <span class="dot-indicator"></span>
                     `;
                     btnGroup.appendChild(linkBtn);
@@ -2311,7 +2428,9 @@
         );
     };
 
-    // RADAR DE TRANSPORTE VIAL ESTRICTO (≤ 5 KM POR ASFALTO)
+    // =========================================================================
+    // RADAR DE TRANSPORTE VIAL ESTRICTO (COMPATIBLE CON MOTOR M6 + OSRM <= 5 KM)
+    // =========================================================================
     window.calcularCercaniaCandidato = async function() {
         const direccionTexto = document.getElementById('userLocationInput').value.trim();
         const contenedorResultados = document.getElementById('haversineResults');
@@ -2357,66 +2476,74 @@
             }
 
             const preFiltro = [];
-            const RADIO_PRELIMINAR_KM = 5.0;
+            const RADIO_PRELIMINAR_KM = 8.0; // Margen lineal de 8km para capturar desvíos viales <= 5km
 
-            Object.keys(todasLasRutas).forEach(empresaKey => {
-                const rutasEmpresa = todasLasRutas[empresaKey] || {};
-                const datosEmpresa = todasLasEmpresas[empresaKey] || {};
-                const nombreEmpresa = obtenerNombreComercialReal(datosEmpresa, empresaKey);
+            Object.entries(todasLasRutas).forEach(([empresaKey, nodoRutasRaw]) => {
+                if (!nodoRutasRaw || typeof nodoRutasRaw !== 'object') return;
 
-                Object.keys(rutasEmpresa).forEach(idRuta => {
-                    const ruta = rutasEmpresa[idRuta];
+                const empResuelta = resolverEmpresaPorLlave(empresaKey);
+                const empresaKeyOficial = empResuelta ? empResuelta.idOriginal : empresaKey;
+                const nombreEmpresa = empResuelta
+                    ? empResuelta.nombreComercial
+                    : obtenerNombreComercialReal(nodoRutasRaw, empresaKey);
+
+                // Soportar rutas directas en rutas/{empresaKey} y rutas anidadas en rutas/{empresaKey}/rutas
+                const poolRutas = (nodoRutasRaw.rutas && typeof nodoRutasRaw.rutas === 'object')
+                    ? nodoRutasRaw.rutas
+                    : nodoRutasRaw;
+
+                Object.entries(poolRutas).forEach(([idRuta, ruta]) => {
                     if (!ruta || typeof ruta !== 'object') return;
+                    const nombreRuta = ruta.nombreRuta || ruta.nombre || ruta.ruta || idRuta;
 
-                    if (Array.isArray(ruta.paradas) && ruta.paradas.length > 0) {
-                        ruta.paradas.forEach(p => {
-                            if (p.coordenadasAbordaje) {
-                                const cCoords = p.coordenadasAbordaje.split(',');
-                                if (cCoords.length === 2) {
-                                    const latP = parseFloat(cCoords[0].trim());
-                                    const lonP = parseFloat(cCoords[1].trim());
+                    // Extraer paradas tanto si vienen como Array como si vienen como Objeto de Firebase
+                    const listaParadas = normalizarListaObjetosFirebase(
+                        ruta.paradas || ruta.paradasAutorizadas || ruta.puntos
+                    );
 
-                                    if (!isNaN(latP) && !isNaN(lonP)) {
-                                        const distKm = calcularHaversineKm(latCandidato, lonCandidato, latP, lonP);
-                                        if (distKm !== null && distKm <= RADIO_PRELIMINAR_KM) {
-                                            const horarioTexto = (p.horarios || []).map(h => h.formatoCivil).join(' / ') || ruta.horarioPaso || "Turno rotativo";
-                                            preFiltro.push({
-                                                empresaKey: empresaKey,
-                                                nombreEmpresa: nombreEmpresa,
-                                                nombreRuta: ruta.nombreRuta || "Ruta de Personal",
-                                                puntoAbordaje: p.referenciaOriginal || p.cruceVialEnriquecido || `Parada #${p.numeroParada}`,
-                                                horario: horarioTexto,
-                                                municipio: ruta.estadoMunicipio || "",
-                                                distancia: distKm,
-                                                latRuta: latP,
-                                                lonRuta: lonP
-                                            });
-                                        }
-                                    }
-                                }
+                    if (listaParadas.length > 0) {
+                        listaParadas.forEach((p, idx) => {
+                            const coordsObj = extraerCoordenadasParada(p);
+                            if (!coordsObj) return;
+
+                            const distKm = calcularHaversineKm(latCandidato, lonCandidato, coordsObj.lat, coordsObj.lng);
+                            if (distKm !== null && distKm <= RADIO_PRELIMINAR_KM) {
+                                const numP = p.numeroParada || (idx + 1);
+                                const horarioTexto = Array.isArray(p.horarios) && p.horarios.length > 0
+                                    ? p.horarios.map(h => h.formatoCivil || h).join(' / ')
+                                    : (p.horario || ruta.horarioPaso || "Turno rotativo");
+                                const puntoNombre = p.referenciaOriginal || p.cruceVialEnriquecido || p.nombre || p.parada || `Parada #${numP}`;
+
+                                preFiltro.push({
+                                    empresaKey: empresaKeyOficial,
+                                    nombreEmpresa: nombreEmpresa,
+                                    nombreRuta: nombreRuta,
+                                    puntoAbordaje: `#${numP} · ${puntoNombre}`,
+                                    horario: horarioTexto,
+                                    municipio: ruta.estadoMunicipio || "",
+                                    distancia: distKm,
+                                    latRuta: coordsObj.lat,
+                                    lonRuta: coordsObj.lng
+                                });
                             }
                         });
-                    } else if (ruta.coordenadasAbordaje) {
-                        const coords = ruta.coordenadasAbordaje.split(',');
-                        if (coords.length === 2) {
-                            const latRuta = parseFloat(coords[0].trim());
-                            const lonRuta = parseFloat(coords[1].trim());
-
-                            if (!isNaN(latRuta) && !isNaN(lonRuta)) {
-                                const distKm = calcularHaversineKm(latCandidato, lonCandidato, latRuta, lonRuta);
-                                if (distKm !== null && distKm <= RADIO_PRELIMINAR_KM) {
-                                    preFiltro.push({
-                                        empresaKey: empresaKey,
-                                        nombreEmpresa: nombreEmpresa,
-                                        nombreRuta: ruta.nombreRuta || "Ruta de Personal",
-                                        puntoAbordaje: ruta.puntosAbordaje || "Punto de abordaje",
-                                        horario: ruta.horarioPaso || "Sin horario",
-                                        municipio: ruta.estadoMunicipio || "",
-                                        distancia: distKm,
-                                        latRuta: latRuta,
-                                        lonRuta: lonRuta
-                                    });
-                                }
+                    } else {
+                        // Ruta de punto único en la raíz
+                        const coordsRuta = extraerCoordenadasParada(ruta);
+                        if (coordsRuta) {
+                            const distKm = calcularHaversineKm(latCandidato, lonCandidato, coordsRuta.lat, coordsRuta.lng);
+                            if (distKm !== null && distKm <= RADIO_PRELIMINAR_KM) {
+                                preFiltro.push({
+                                    empresaKey: empresaKeyOficial,
+                                    nombreEmpresa: nombreEmpresa,
+                                    nombreRuta: nombreRuta,
+                                    puntoAbordaje: ruta.puntosAbordaje || ruta.referenciaOriginal || "Punto de abordaje",
+                                    horario: ruta.horarioPaso || ruta.horario || "Horario a confirmar",
+                                    municipio: ruta.estadoMunicipio || "",
+                                    distancia: distKm,
+                                    latRuta: coordsRuta.lat,
+                                    lonRuta: coordsRuta.lng
+                                });
                             }
                         }
                     }
@@ -2424,10 +2551,10 @@
             });
 
             preFiltro.sort((a, b) => a.distancia - b.distancia);
-            const candidatosParaMatriz = preFiltro.slice(0, 15);
+            const candidatosParaMatriz = preFiltro.slice(0, 18);
 
             if (candidatosParaMatriz.length === 0) {
-                mostrarSinResultados(contenedorResultados, RADIO_PRELIMINAR_KM);
+                mostrarSinResultados(contenedorResultados, 5.0);
                 return;
             }
 
@@ -2463,12 +2590,12 @@
                     <div class="haversine-card" style="${esMasCercana ? 'border-left-color: var(--xmas-red); background: #fef2f2; border-color: #fecaca;' : ''}">
                         <div class="haversine-card-info">
                             <strong>
-                                <span class="empresa-tag">${item.nombreEmpresa}</span> — ${item.nombreRuta}
+                                <span class="empresa-tag">${escapeHtml(item.nombreEmpresa)}</span> — ${escapeHtml(item.nombreRuta)}
                                 ${esMasCercana ? '<span style="background: var(--xmas-gold-bright); color: #0f172a; font-size: 0.68rem; padding: 2px 8px; border-radius: 10px; margin-left: 6px; font-weight: 900;">⭐ MÁS CERCANA</span>' : ''}
                             </strong>
                             <div class="info-sub" style="margin-top: 4px;">
-                                <span><i class="fas fa-map-pin" style="color:var(--xmas-red);"></i> ${item.puntoAbordaje}</span>
-                                <span><i class="fas fa-clock" style="color:var(--xmas-gold);"></i> ${item.horario}</span>
+                                <span><i class="fas fa-map-pin" style="color:var(--xmas-red);"></i> ${escapeHtml(item.puntoAbordaje)}</span>
+                                <span><i class="fas fa-clock" style="color:var(--xmas-gold);"></i> ${escapeHtml(item.horario)}</span>
                             </div>
                         </div>
 
@@ -2482,7 +2609,7 @@
                             <a href="${linkMaps}" target="_blank" rel="noopener noreferrer" class="btn-select-route" style="background: var(--xmas-green);" title="Ver cómo llegar a pie en Maps">
                                 <i class="fas fa-directions"></i> Ruta
                             </a>
-                            <button type="button" class="btn-select-route" onclick="seleccionarEmpresaParaPostulacion('${item.empresaKey}', '${encodeURIComponent(item.nombreEmpresa)}')">
+                            <button type="button" class="btn-select-route" onclick="seleccionarEmpresaParaPostulacion('${escapeHtml(item.empresaKey)}', '${encodeURIComponent(item.nombreEmpresa)}')">
                                 <i class="fas fa-file-signature"></i> Postular
                             </button>
                         </div>
@@ -2499,15 +2626,11 @@
     // FUNCIÓN ROBUSTA DE POSTULACIÓN CON CONTROL DE ESTATUS
     window.seleccionarEmpresaParaPostulacion = function(empresaKey, nombreEmpresaEncoded = '') {
         const nombreEmpresaDecodificado = decodeURIComponent(nombreEmpresaEncoded || '');
-        const empKeySanitizada = sanitizarKey(empresaKey);
+        const empResuelta = resolverEmpresaPorLlave(empresaKey);
+        const datosEmpresa = empResuelta ? empResuelta.data : null;
+        const idEmpresaOficial = empResuelta ? empResuelta.idOriginal : empresaKey;
 
-        let datosEmpresa = todasLasEmpresas[empresaKey] || todasLasEmpresas[empKeySanitizada];
-        if (!datosEmpresa) {
-            const matchId = Object.keys(todasLasEmpresas).find(k => sanitizarKey(k) === empKeySanitizada);
-            if (matchId) datosEmpresa = todasLasEmpresas[matchId];
-        }
-
-        const nombreVisible = nombreEmpresaDecodificado || obtenerNombreComercialReal(datosEmpresa, empresaKey);
+        const nombreVisible = nombreEmpresaDecodificado || (empResuelta ? empResuelta.nombreComercial : obtenerNombreComercialReal(null, empresaKey));
         const estatusSemaforo = normalizarSemaforo(datosEmpresa ? datosEmpresa.estatusOperativo : 'Disponible');
 
         if (estatusSemaforo === 'cerrada') {
@@ -2545,13 +2668,14 @@
 
         let indexEncontrado = -1;
         const nombreCompLim = limpiaTexto(nombreVisible);
+        const empComp = sanitizarCompacto(idEmpresaOficial);
 
         for (let i = 0; i < selectEmpresa.options.length; i++) {
             const opt = selectEmpresa.options[i];
             const optVal = opt.value;
             const optTextLim = limpiaTexto(opt.text);
 
-            if (optVal === empresaKey || sanitizarKey(optVal) === empKeySanitizada) {
+            if (optVal === idEmpresaOficial || sanitizarCompacto(optVal) === empComp) {
                 indexEncontrado = i;
                 break;
             }
@@ -2564,7 +2688,7 @@
 
         if (indexEncontrado === -1) {
             const nuevaOpcion = document.createElement('option');
-            nuevaOpcion.value = empresaKey;
+            nuevaOpcion.value = idEmpresaOficial;
             nuevaOpcion.textContent = nombreVisible;
             selectEmpresa.appendChild(nuevaOpcion);
             indexEncontrado = selectEmpresa.options.length - 1;
@@ -2593,6 +2717,8 @@
             todasLasVacantes = snapVac.val() || {};
             todasLasRutas = snapRut.val() || {};
             todosLosUsuarios = snapUsr.val() || {};
+
+            regenerarMapaEmpresasCanonico();
 
             const selectEmpresa = document.getElementById('empresa');
             selectEmpresa.innerHTML = '<option value="" disabled selected hidden></option>';
@@ -2788,7 +2914,7 @@
         return { existe: false, titular: null };
     }
 
-    // ENVÍO DE POSTULACIÓN POR WHATSAPP CON BLINDAJE DE INTEGRIDAD
+    // ENVÍO DE POSTULACIÓN POR WHATSAPP CON BLINDAJE DE INTEGRIDAD Y TRAZABILIDAD M3
     window.enviarWhatsApp = async function() {
         let formularioCorrecto = true;
 
@@ -2806,9 +2932,9 @@
 
         const comboEmpresa = document.getElementById('empresa');
         const rawEmpresaKey = comboEmpresa.value;
-        const empresaId = sanitizarKey(rawEmpresaKey);
-        const empData = todasLasEmpresas[rawEmpresaKey] ||
-            Object.entries(todasLasEmpresas).find(([k]) => sanitizarKey(k) === empresaId)?.[1] || null;
+        const empResuelta = resolverEmpresaPorLlave(rawEmpresaKey);
+        const empresaId = sanitizarCompacto(empResuelta ? empResuelta.idOriginal : rawEmpresaKey);
+        const empData = empResuelta ? empResuelta.data : null;
         const vacante = (document.getElementById('vacante').value || "").trim();
 
         if (!empData || esTextoPlaceholder(empresaId)) {
@@ -2817,7 +2943,7 @@
             return;
         }
 
-        const empresaTexto = obtenerNombreComercialReal(empData, rawEmpresaKey);
+        const empresaTexto = empResuelta.nombreComercial;
         const semaforoActual = normalizarSemaforo(empData.estatusOperativo);
         if (semaforoActual !== 'disponible') {
             window.mostrarModalEstatus(
@@ -2896,14 +3022,14 @@
             const uidSeleccionado = selectAsesor.value;
             const candidatoManual = uidSeleccionado !== "AUTO" ? todosLosUsuarios[uidSeleccionado] : null;
 
-            if (candidatoManual && esAsesorInternoElegible(candidatoManual, empresaId)) {
+            if (candidatoManual && esAsesorInternoElegible(candidatoManual, empResuelta.idOriginal)) {
                 const optSel = selectAsesor.options[selectAsesor.selectedIndex];
                 asesorFinalId = uidSeleccionado;
                 asesorFinalNombre = optSel.dataset.nombre || candidatoManual.nombre || "Asesor Asignado";
                 telefonoFinalReclutador = optSel.dataset.telefono || candidatoManual.telefono || fallbackTelefonoGuardia;
                 objetoAsesor = candidatoManual;
             } else {
-                const asignado = resolverAsesorEquitativo(empresaId);
+                const asignado = resolverAsesorEquitativo(empResuelta.idOriginal);
                 if (asignado) {
                     asesorFinalId = asignado.uid;
                     asesorFinalNombre = asignado.nombre;
@@ -2918,6 +3044,9 @@
 
             const timestampId = "WF-" + Math.floor(100000 + Math.random() * 900000);
             const divisionEmpresa = (empData.division || "centro").toLowerCase().trim();
+            const hoyStr = obtenerFechaHoyStr();
+            const ahoraIso = new Date().toISOString();
+            const urlAcuseDigital = generarLinkAcuse(timestampId);
             
             let supervisoresArray = [];
             let supervisorPadreIdFinal = empData.supervisorId || null;
@@ -2950,10 +3079,12 @@
                 else if (charSexo === 'M') sexoCalculado = "Femenino";
             }
 
-            await push(ref(db, 'postulantes'), {
+            // Inyección directa indexada por folio para sincronización instantánea con M3 y Acuse QR
+            await set(ref(db, `postulantes/${timestampId}`), {
                 id: timestampId,
                 nombre: nombre,
                 curp: curp,
+                curpValidada: true,
                 telefono: telefono,
                 edad: edad,
                 sexo: sexoCalculado,
@@ -2963,9 +3094,12 @@
                 nombreVacante: vacante,
                 vacante: vacante,
                 estatus: "Postulado",
+                historialFechasEstatus: {
+                    postulado: hoyStr
+                },
                 origenRegistro: "PORTAL_PUBLICO",
                 avisoPrivacidadAceptado: true,
-                fechaAceptacionPrivacidad: new Date().toISOString(),
+                fechaAceptacionPrivacidad: ahoraIso,
                 reclutadorId: asesorFinalId,
                 reclutadorNombre: asesorFinalNombre,
                 asesor: asesorFinalNombre,
@@ -2974,7 +3108,10 @@
                 supervisoresIds: supervisoresArray,
                 coordinadorPadreId: coordinadorPadreIdFinal,
                 coordinadoresIds: coordinadoresArray,
-                fechaRegistro: new Date().toLocaleString(),
+                urlAcusePdf: urlAcuseDigital,
+                fechaRegistro: hoyStr,
+                fechaPostulacion: hoyStr,
+                ultimaActualizacion: ahoraIso,
                 timestamp: serverTimestamp()
             });
 
@@ -2982,7 +3119,7 @@
                 modulo: "INDEX_PUBLICO",
                 evento: "NUEVA_POSTULACION_CANDIDATO",
                 ejecutadoPor: "Portal Público",
-                detalle: `Candidato ${nombre} (${curp} - ${sexoCalculado}) para ${empresaTexto} [${vacante}] con Aviso de Privacidad Aceptado. Asignado a: ${asesorFinalNombre}.`,
+                detalle: `Candidato ${nombre} (${curp} - ${sexoCalculado}) para ${empresaTexto} [${vacante}] con Aviso de Privacidad Aceptado. Asignado a: ${asesorFinalNombre}. Folio: ${timestampId}`,
                 timestamp: serverTimestamp()
             });
 
@@ -2996,7 +3133,7 @@
                             `• *Empresa:* ${encodeURIComponent(empresaTexto)}%0A` +
                             `• *Vacante:* ${encodeURIComponent(vacante)}%0A` +
                             `• *Asesor:* ${encodeURIComponent(asesorFinalNombre)}%0A` +
-                            `• *Aviso Privacidad:* Aceptado`;
+                            `• *Acuse Oficial:* ${encodeURIComponent(urlAcuseDigital)}`;
 
             btn.disabled = false;
             btn.innerHTML = `<i class="fab fa-whatsapp me-2"></i> Enviar Postulación por WhatsApp`;
