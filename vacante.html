@@ -527,7 +527,7 @@
         }
 
         /* =========================================================
-           CARRUSEL MAZORCA REVOLVER (FLECHAS VECTORIALES SIN CUADRITOS)
+           CARRUSEL MAZORCA REVOLVER
            ========================================================= */
         .revolver-carousel-container {
             position: relative;
@@ -602,7 +602,6 @@
         .revolver-prev { left: 12px; }
         .revolver-next { right: 12px; }
 
-        /* Píldora limpia de conteo (cero cuadritos ni puntos abajo) */
         .revolver-counter-pill {
             position: absolute;
             bottom: 12px;
@@ -878,7 +877,7 @@
             word-break: break-word;
         }
         
-        input, select { 
+        input, select, textarea { 
             width: 100%; padding: 11px 12px; 
             background-color: #ffffff; 
             border: 1.5px solid #cbd5e1; 
@@ -889,7 +888,7 @@
             max-width: 100%;
         }
 
-        input:focus, select:focus {
+        input:focus, select:focus, textarea:focus {
             border-color: var(--xmas-red);
             box-shadow: 0 0 0 3px rgba(200, 30, 30, 0.14);
         }
@@ -931,10 +930,24 @@
             margin-bottom: 14px;
             display: flex;
             align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
             gap: 8px;
             font-size: 0.82rem;
             color: #92400e;
             min-height: 44px;
+        }
+
+        .badge-retro-asistido {
+            display: none;
+            font-size: 0.68rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            background: #fef3c7;
+            color: #b45309;
+            border: 1px solid #f59e0b;
+            padding: 2px 8px;
+            border-radius: 999px;
         }
 
         /* RADAR ANTI-DUPLICIDAD EN VIVO (EXCLUSIVO MODO ASISTIDO) */
@@ -1418,13 +1431,14 @@
                         <span>Agendar Entrevista y Postular</span>
                     </h3>
 
-                    <!-- MODO ASISTIDO (RECLUTADORES) -->
+                    <!-- MODO ASISTIDO (RECLUTADORES / ASESORES) -->
                     <div class="banner-modo-asistido">
                         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin:0; text-transform:none; font-weight:700; color:#92400e;">
                             <input type="checkbox" id="chkModoAsistido" onchange="alternarModoAsistido()" style="width:18px; height:18px; min-height:auto;">
                             <svg class="svg-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#c81e1e" stroke-width="2.4"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
                             <span>Soy Asesor / Captura Asistida</span>
                         </label>
+                        <span id="badgeRetroAsistido" class="badge-retro-asistido">Almanaque -15 días activo</span>
                     </div>
 
                     <!-- RADAR ANTI-DUPLICIDAD EN VIVO (VISIBLE SOLO EN MODO ASISTIDO) -->
@@ -1477,7 +1491,7 @@
                             <div class="form-group">
                                 <label for="postFechaEntrevista" style="color: var(--xmas-red);">
                                     <svg class="svg-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                                    <span>Fecha de Entrevista:</span>
+                                    <span id="lblTituloFechaEntrevista">Fecha de Entrevista:</span>
                                 </label>
                                 <input type="date" id="postFechaEntrevista" required>
                                 <small id="lblAvisoDiasHabiles" style="display:block; font-size:0.74rem; color:var(--text-muted); margin-top:4px;">
@@ -1503,6 +1517,15 @@
                             <select id="selReclutador" required>
                                 <option value="">Cargando asesores autorizados...</option>
                             </select>
+                        </div>
+
+                        <!-- CAMPO COMENTARIOS / FALTANTES (EXCLUSIVO MODO ASISTIDO - AFLORA AL PASAR MOUSE EN M3) -->
+                        <div class="form-group" id="contenedorComentariosAsistido" style="display: none; background: #fffbeb; padding: 10px 12px; border-radius: 10px; border: 1.5px solid #fcd34d;">
+                            <label for="postComentariosFaltantes" style="color: #92400e; justify-content: space-between;">
+                                <span>Comentarios / Documentación Faltante (Opcional):</span>
+                                <span style="font-size: 0.68rem; color: #b45309; text-transform: none; font-weight: 700;">Visible en Agenda M3</span>
+                            </label>
+                            <textarea id="postComentariosFaltantes" rows="2" maxlength="600" style="min-height: 62px; resize: vertical; font-size: 0.85rem;" placeholder="Escribe aquí lo que le falta al candidato por registrar (ej. Falta acta de nacimiento, comprobante de domicilio, NSS...)"></textarea>
                         </div>
 
                         <!-- AVISO DE PRIVACIDAD INTEGRAL -->
@@ -1657,6 +1680,23 @@
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
+
+    // =========================================================================
+    // UTILIDADES DE FECHA LOCAL ESTÁNDAR (YYYY-MM-DD)
+    // =========================================================================
+    function formatearFechaLocal(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function obtenerFechaHoyStr() {
+        return formatearFechaLocal(new Date());
+    }
+
+    function obtenerFechaHaceDiasStr(dias) {
+        const d = new Date();
+        d.setDate(d.getDate() - dias);
+        return formatearFechaLocal(d);
+    }
 
     // =========================================================================
     // ICONOS SVG VECTORIALES INLINE (NUNCA SE CONVIERTEN EN CUADRITOS)
@@ -1866,10 +1906,49 @@
     let cacheHistoricoAsistido = null;
     let radarDebounceTimer = null;
 
+    // =========================================================================
+    // SINCRONIZACIÓN DE ALMANAQUE SEGÚN MODO (PÚBLICO = HOY | ASISTIDO = -15 DÍAS)
+    // =========================================================================
+    function sincronizarLimitesAlmanaquePorModo() {
+        const inputFecha = document.getElementById('postFechaEntrevista');
+        const lblAviso = document.getElementById('lblAvisoDiasHabiles');
+        const lblTitulo = document.getElementById('lblTituloFechaEntrevista');
+        const badgeRetro = document.getElementById('badgeRetroAsistido');
+        const esAsistido = document.getElementById('chkModoAsistido')?.checked === true;
+
+        if (!inputFecha) return;
+
+        const hoyStr = obtenerFechaHoyStr();
+        const minRetro15Str = obtenerFechaHaceDiasStr(15);
+
+        let txtDias = "Lunes a Viernes";
+        if (configHorariosEmpresa.dias === "lunes_sabado") txtDias = "Lunes a Sábado";
+        else if (configHorariosEmpresa.dias === "todos") txtDias = "Lunes a Domingo";
+
+        if (esAsistido) {
+            inputFecha.min = minRetro15Str;
+            if (lblTitulo) lblTitulo.textContent = "Fecha de Cita / Alta (Máx -15 días):";
+            if (badgeRetro) badgeRetro.style.display = "inline-block";
+            if (lblAviso) {
+                lblAviso.innerHTML = `Días de entrevista: <b>${txtDias}</b> • <span style="color:#b45309; font-weight:700;">Retroactividad habilitada hasta ${minRetro15Str}.</span>`;
+            }
+        } else {
+            inputFecha.min = hoyStr;
+            if (inputFecha.value && inputFecha.value < hoyStr) {
+                inputFecha.value = "";
+            }
+            if (lblTitulo) lblTitulo.textContent = "Fecha de Entrevista:";
+            if (badgeRetro) badgeRetro.style.display = "none";
+            if (lblAviso) {
+                lblAviso.innerHTML = `Días de entrevista: <b>${txtDias}</b>.`;
+            }
+        }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
         const inputFecha = document.getElementById('postFechaEntrevista');
         if (inputFecha) {
-            inputFecha.min = new Date().toISOString().split('T')[0];
+            inputFecha.min = obtenerFechaHoyStr();
             inputFecha.addEventListener('change', validarFechaSegunGobernanzaM1);
         }
 
@@ -1892,6 +1971,7 @@
         });
 
         alCambiarCurpInput();
+        sincronizarLimitesAlmanaquePorModo();
     });
 
     window.alCambiarCurpInput = function() {
@@ -1991,6 +2071,24 @@
         const fechaVal = inputFecha.value;
         if (!fechaVal) return;
 
+        const esAsistido = document.getElementById('chkModoAsistido')?.checked === true;
+        const hoyStr = obtenerFechaHoyStr();
+        const minRetro15Str = obtenerFechaHaceDiasStr(15);
+
+        if (esAsistido) {
+            if (fechaVal < minRetro15Str) {
+                alert(`La fecha (${fechaVal}) excede el límite máximo de 15 días de retroactividad (${minRetro15Str}).`);
+                inputFecha.value = "";
+                return;
+            }
+        } else {
+            if (fechaVal < hoyStr) {
+                alert(`No se permiten fechas anteriores al día de hoy (${hoyStr}).`);
+                inputFecha.value = "";
+                return;
+            }
+        }
+
         const [y, m, d] = fechaVal.split('-').map(Number);
         const diaSemana = new Date(y, m - 1, d).getDay(); 
 
@@ -2011,9 +2109,20 @@
         const esAsistido = document.getElementById('chkModoAsistido').checked;
         const btn = document.getElementById('btnSubmitForm');
         const radarBox = document.getElementById('radarDuplicidadAsistidoBox');
+        const boxComentarios = document.getElementById('contenedorComentariosAsistido');
+
+        sincronizarLimitesAlmanaquePorModo();
 
         if (radarBox) {
             radarBox.style.display = esAsistido ? 'flex' : 'none';
+        }
+
+        if (boxComentarios) {
+            boxComentarios.style.display = esAsistido ? 'block' : 'none';
+            if (!esAsistido) {
+                const txtCom = document.getElementById('postComentariosFaltantes');
+                if (txtCom) txtCom.value = "";
+            }
         }
 
         if (esAsistido && (!cachePostulantesAsistido || !cacheHistoricoAsistido)) {
@@ -2314,14 +2423,7 @@
                             intervaloMin: parseInt(infoMaestra.intervaloEntrevistaMin) || 60
                         };
 
-                        const lblAviso = document.getElementById('lblAvisoDiasHabiles');
-                        if (lblAviso) {
-                            let txtDias = "Lunes a Viernes";
-                            if (configHorariosEmpresa.dias === "lunes_sabado") txtDias = "Lunes a Sábado";
-                            else if (configHorariosEmpresa.dias === "todos") txtDias = "Lunes a Domingo";
-                            lblAviso.innerHTML = `Días de entrevista: <b>${txtDias}</b>.`;
-                        }
-
+                        sincronizarLimitesAlmanaquePorModo();
                         generarSelectorHorariosDisponibles();
                         const continuaCarga = aplicarReglasSemaforoGlobal();
                         if (!continuaCarga) return;
@@ -2419,7 +2521,6 @@
                         await cargarCatalogoReclutadores();
                         document.getElementById('loading').style.display = 'none';
                         
-                        // SIEMPRE mostrar primero el catálogo de vacantes (incluso cuando solo existe 1 vacante)
                         if (!vacanteKeyDetectada) {
                             document.getElementById('menuVacantesBox').style.display = 'block';
                         }
@@ -2515,7 +2616,6 @@
         container.style.display = 'block';
         currentRevolverIndex = 0;
 
-        // Mostrar flechas y contador únicamente cuando hay más de 1 banner (cero cuadritos abajo)
         const tieneMultiples = arrayBannersRevolver.length > 1;
         navBtns.forEach(btn => btn.style.display = tieneMultiples ? 'flex' : 'none');
         if (counterPill) counterPill.style.display = tieneMultiples ? 'inline-block' : 'none';
@@ -3067,7 +3167,7 @@
         return null;
     }
 
-    // ENVÍO DE POSTULACIÓN CON BLINDAJE DE EMPRESA, VACANTE Y ANTI-DUPLICIDAD
+    // ENVÍO DE POSTULACIÓN CON BLINDAJE DE EMPRESA, VACANTE, RETROACTIVIDAD ASISTIDA Y TRAZABILIDAD M3
     window.enviarPostulacion = async function(e) {
         e.preventDefault();
         
@@ -3107,8 +3207,25 @@
         const selectReclutador = document.getElementById("selReclutador");
         const btnSubmit = document.getElementById('btnSubmitForm');
         const esModoAsistido = document.getElementById('chkModoAsistido').checked;
+        const comentariosFaltantes = esModoAsistido
+            ? (document.getElementById('postComentariosFaltantes')?.value || "").trim()
+            : "";
         
         const puntoElegido = inputOcultoPunto.value ? inputOcultoPunto.value : "Traslado Propio / Sin Ruta";
+        const hoyStr = obtenerFechaHoyStr();
+        const minRetro15Str = obtenerFechaHaceDiasStr(15);
+
+        if (esModoAsistido) {
+            if (fechaEntrevista < minRetro15Str) {
+                alert(`La fecha (${fechaEntrevista}) excede el límite máximo de 15 días de retroactividad (${minRetro15Str}).`);
+                return;
+            }
+        } else {
+            if (fechaEntrevista < hoyStr) {
+                alert(`La fecha de entrevista no puede ser anterior al día de hoy (${hoyStr}).`);
+                return;
+            }
+        }
 
         if (telefono.length !== 10) {
             alert("El teléfono celular debe contener exactamente 10 dígitos numéricos.");
@@ -3207,8 +3324,15 @@
             const telReclutadorLimpio = sanitizarTelefonoUniversal(telefonoDestinoReclutador) || fallbackTelefonoReclutador;
             const telCandidatoLimpio = sanitizarTelefonoUniversal(telefono);
 
-            const fechaYHoraActual = new Date().toLocaleString();
+            const ahoraIso = new Date().toISOString();
             const urlAcuseDigital = generarLinkAcuse(timestampId);
+
+            // Fecha de registro efectiva:
+            // - Público: siempre hoyStr (al día normal)
+            // - Asistido: si eligió fecha retroactiva (-15d), se asienta esa fecha; si eligió hoy o futura, hoyStr
+            const fechaRegistroEfectiva = (esModoAsistido && fechaEntrevista < hoyStr)
+                ? fechaEntrevista
+                : hoyStr;
 
             let supervisoresArray = [];
             let supervisorPadreIdFinal = (objetoEmpresaRaw && objetoEmpresaRaw.supervisorId) ? objetoEmpresaRaw.supervisorId : null;
@@ -3246,9 +3370,12 @@
                 horaEntrevista: horaEntrevista,
                 diaEntrevista: `${fechaEntrevista} ${horaEntrevista}`,
                 estatus: "Postulado",
+                historialFechasEstatus: {
+                    postulado: fechaRegistroEfectiva
+                },
                 
                 avisoPrivacidadAceptado: true,
-                fechaAceptacionPrivacidad: new Date().toISOString(),
+                fechaAceptacionPrivacidad: ahoraIso,
 
                 asesor: nombreReclutadorCorto,
                 reclutadorId: reclutadorIdFinal,
@@ -3265,8 +3392,12 @@
                 ruta: puntoElegido,
                 urlAcusePdf: urlAcuseDigital,
                 origenRegistro: esModoAsistido ? "RECLUTADOR_ASISTIDO" : "CANDIDATO_PORTAL",
-                fechaRegistro: fechaYHoraActual,
-                ultimaActualizacion: new Date().toISOString(),
+                comentariosFaltantes: comentariosFaltantes,
+                comentariosActualizadoPor: comentariosFaltantes ? `Asesor: ${nombreReclutadorCorto}` : null,
+                comentariosFechaActualizacion: comentariosFaltantes ? ahoraIso : null,
+                fechaRegistro: fechaRegistroEfectiva,
+                fechaPostulacion: fechaRegistroEfectiva,
+                ultimaActualizacion: ahoraIso,
                 timestamp: firebase.database.ServerValue.TIMESTAMP
             };
 
@@ -3280,7 +3411,7 @@
                 modulo: "VACANTE_PUBLICO",
                 evento: "NUEVA_POSTULACION_CANDIDATO",
                 ejecutadoPor: esModoAsistido ? `Asesor: ${nombreReclutadorCorto}` : "Portal Web Público",
-                detalle: `Candidato ${nombre} (${curp}). Empresa: ${empresaNombreFinal} [${vacanteNombreFinal}]. Asesor: ${nombreReclutadorCorto}. Folio: ${timestampId}. Ruta: ${puntoElegido}`,
+                detalle: `Candidato ${nombre} (${curp}). Empresa: ${empresaNombreFinal} [${vacanteNombreFinal}]. Asesor: ${nombreReclutadorCorto}. Folio: ${timestampId}. FechaReg: ${fechaRegistroEfectiva}. Ruta: ${puntoElegido}`,
                 timestamp: firebase.database.ServerValue.TIMESTAMP
             });
 
