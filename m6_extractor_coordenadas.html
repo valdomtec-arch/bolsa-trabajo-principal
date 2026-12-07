@@ -73,7 +73,7 @@
             <div>
                 <h1 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
                     <span class="text-cyber-cyan">🛰️</span> Extractor Maestro & Geocatálogo Industrial
-                    <span class="text-xs bg-cyber-cyan/20 text-cyber-cyan px-2 py-0.5 rounded border border-cyber-cyan/40 font-mono">v15.0 Alta Capacidad</span>
+                    <span class="text-xs bg-cyber-cyan/20 text-cyber-cyan px-2 py-0.5 rounded border border-cyber-cyan/40 font-mono">v15.1 Canonical-Sync</span>
                 </h1>
                 <p class="text-xs text-slate-400 mt-1">Cosecha territorial DENUE/INEGI de alto volumen sin saturación, procesador KML/KMZ de rutas e inyector canónico.</p>
             </div>
@@ -200,7 +200,7 @@
                                     Borrar
                                 </button>
                             </div>
-                            <button onclick="ejecutarBorradoEstadoCompleto()" class="w-full bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-600/40 font-bold py-1.5 px-3 rounded-lg text-xs transition">
+                            <button onclick="ejecutarBorradoEstadoCompleto()" class="w-full bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/40 font-bold py-1.5 px-3 rounded-lg text-xs transition">
                                 🗑️ Borrar Estado Completo
                             </button>
                         </div>
@@ -233,14 +233,14 @@
                         <div id="dropZoneRuta" class="border-2 border-dashed border-slate-700 hover:border-cyber-emerald rounded-lg p-3 text-center cursor-pointer bg-cyber-bg/50 transition-colors">
                             <span class="text-2xl">🗺️</span>
                             <p class="text-[11px] text-slate-200 font-bold mt-1">Arrastra KML o KMZ Satelital</p>
-                            <p class="text-[9px] text-slate-400 font-mono">Extrae paradas exactas y trazado vial</p>
+                            <p class="text-[9px] text-slate-400 font-mono">Extrae paradas exactas, horarios y trazado vial</p>
                             <input type="file" id="fileInputRuta" accept=".kml,.kmz,.geojson,.json" class="hidden">
                         </div>
                         <div id="fileFeedbackRuta" class="mt-1 text-[10px] text-cyber-emerald font-mono hidden"></div>
                     </div>
 
                     <button onclick="inyectarRutaEmpresarialFirebase()" id="btnInyectarRuta" class="w-full bg-cyber-emerald hover:bg-emerald-400 text-slate-950 font-bold py-2.5 px-4 rounded-lg text-xs transition shadow-lg shadow-cyber-emerald/10 flex items-center justify-center gap-2">
-                        <span>🚀</span> Inyectar Ruta a M6 Transporte
+                        <span>🚀</span> Inyectar Ruta(s) a M6 Transporte
                     </button>
                 </div>
 
@@ -291,9 +291,9 @@
                 <table class="w-full text-left border-collapse text-xs">
                     <thead class="bg-cyber-bg sticky top-0 border-b border-cyber-border text-slate-400 z-10">
                         <tr>
-                            <th class="p-2.5">ID / Clave</th>
+                            <th class="p-2.5">ID / Ruta</th>
                             <th class="p-2.5">Establecimiento / Referencia</th>
-                            <th class="p-2.5">Colonia</th>
+                            <th class="p-2.5">Colonia / Horarios</th>
                             <th class="p-2.5">Municipio</th>
                             <th class="p-2.5 font-mono">Coordenadas</th>
                             <th class="p-2.5 text-center">Foco</th>
@@ -315,7 +315,7 @@
     <!-- SCRIPT PRINCIPAL CON WEB WORKER EN LÍNEA & REST API PIPELINE -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getDatabase, ref, get, set, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDxgP1YnycCEqkQ2vr3SPkwc9QMhtG8Zqw",
@@ -366,6 +366,7 @@
             { key: "zacatecas", nombre: "Zacatecas", lat: 22.7709, lng: -102.5832 }
         ];
 
+        let mapaEmpresasCanonico = {};
         let modoOperacionActual = "GEOCATALOGO";
         let estadoActualKey = "nuevo_leon";
         let mapaObj = null;
@@ -373,18 +374,18 @@
         let polylineGroup = null;
 
         let vistaPreviaPuntos = [];
+        let rutasMultiFolderCargadas = [];
         let trazadoVialRuta = null;
 
         // Variables de Streaming Worker & Inyección
         let workerInstance = null;
         let archivoCsvActivo = null;
-        let mapaMunicipiosDetectados = {}; // { "zapopan": 12000, ... }
+        let mapaMunicipiosDetectados = {};
         let colaDeLotes = [];
         let enProcesoDeEnvio = false;
         let pausaSolicitada = false;
         let cancelacionSolicitada = false;
         let contadorTotalInyectados = 0;
-        let totalEstimadoAInyectar = 0;
 
         // Exportar funciones globales
         window.seleccionarModoOperacion = seleccionarModoOperacion;
@@ -409,6 +410,15 @@
             await cargarEmpresasDesdeFirebase();
             configurarDragAndDrop();
         });
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
         function inicializarMapaLeaflet() {
             mapaObj = L.map('mapaVerificador', { zoomControl: true, attributionControl: false }).setView([25.6866, -100.3161], 11);
@@ -436,18 +446,44 @@
                 .replace(/[^a-z0-9]/g, "");
         }
 
+        function resolverEmpresaCanonica(nombreOId) {
+            const comp = sanitizarKey(nombreOId);
+            if (mapaEmpresasCanonico[comp]) {
+                return mapaEmpresasCanonico[comp];
+            }
+            return {
+                empresaKey: comp || "general",
+                nombreComercial: String(nombreOId || "General").trim()
+            };
+        }
+
         async function cargarEmpresasDesdeFirebase() {
             const select = document.getElementById("selectEmpresaRuta");
             try {
                 const snap = await get(ref(db, "empresas"));
                 const data = snap.val() || {};
+                mapaEmpresasCanonico = {};
                 select.innerHTML = '<option value="">-- Selecciona Empresa Cliente --</option>';
-                const nombres = [];
-                Object.values(data).forEach(v => {
-                    let nom = typeof v === 'object' ? (v.nombreComercial || v.nombre || "") : v;
-                    if (nom && !nom.startsWith("-") && !nombres.includes(nom)) nombres.push(nom);
+
+                const lista = [];
+                Object.entries(data).forEach(([k, v]) => {
+                    let nom = typeof v === 'object' && v !== null ? (v.nombreComercial || v.nombre || v.razonSocial || "") : v;
+                    if (nom && !nom.startsWith("-") && !/^[a-z0-9_]{16,}$/i.test(nom.trim())) {
+                        nom = String(nom).replace(/_/g, ' ').trim();
+                        const empKey = sanitizarKey(k);
+                        const meta = { empresaKey: empKey, nombreComercial: nom };
+                        mapaEmpresasCanonico[empKey] = meta;
+                        mapaEmpresasCanonico[sanitizarKey(nom)] = meta;
+
+                        if (!lista.some(item => item.empresaKey === empKey)) {
+                            lista.push(meta);
+                        }
+                    }
                 });
-                nombres.sort().forEach(nom => select.innerHTML += `<option value="${nom}">${nom}</option>`);
+
+                lista.sort((a, b) => a.nombreComercial.localeCompare(b.nombreComercial)).forEach(item => {
+                    select.innerHTML += `<option value="${escapeHtml(item.nombreComercial)}">${escapeHtml(item.nombreComercial)}</option>`;
+                });
             } catch (e) {
                 select.innerHTML = '<option value="General">General</option>';
             }
@@ -473,7 +509,7 @@
                 btnGeo.className = "px-3 py-1.5 text-xs font-bold rounded-md transition text-slate-400 hover:text-white";
                 secRut.classList.remove("hidden");
                 secGeo.classList.add("hidden");
-                lblDestino.innerText = `/rutas/{empresaKey}/{idRuta}`;
+                lblDestino.innerText = `/rutas/{empresaKeyContinuo}/{idRuta}`;
                 lblDestino.className = "text-cyber-emerald font-bold";
             }
         }
@@ -703,13 +739,13 @@
                 div.setAttribute("data-mun", mKey);
                 div.innerHTML = `
                     <label class="flex items-center gap-2 cursor-pointer w-full text-slate-300 hover:text-white">
-                        <input type="checkbox" value="${mKey}" checked onchange="actualizarContadorMunicipios()" class="checkbox-mun-filtro rounded border-slate-700 text-cyber-cyan focus:ring-0 bg-cyber-bg">
-                        <span>${labelTexto}</span>
+                        <input type="checkbox" value="${escapeHtml(mKey)}" checked onchange="actualizarContadorMunicipios()" class="checkbox-mun-filtro rounded border-slate-700 text-cyber-cyan focus:ring-0 bg-cyber-bg">
+                        <span>${escapeHtml(labelTexto)}</span>
                     </label>
                 `;
                 contenedor.appendChild(div);
 
-                selectBorrar.innerHTML += `<option value="${mKey}">${mKey.replace(/_/g, ' ').toUpperCase()}</option>`;
+                selectBorrar.innerHTML += `<option value="${escapeHtml(mKey)}">${escapeHtml(mKey.replace(/_/g, ' ').toUpperCase())}</option>`;
             });
 
             actualizarContadorMunicipios();
@@ -905,7 +941,7 @@
         }
 
         // =========================================================================
-        // MODO 2: PROCESAMIENTO E INYECCIÓN DE RUTAS EMPRESARIALES (KML/KMZ)
+        // MODO 2: PROCESAMIENTO E INYECCIÓN DE RUTAS EMPRESARIALES (KML/KMZ/GEOJSON)
         // =========================================================================
         function configurarDragAndDrop() {
             const drop = document.getElementById("dropZoneRuta");
@@ -923,6 +959,89 @@
             });
         }
 
+        function parsearHorariosDesdeTexto(descTexto) {
+            if (!descTexto) return [];
+            const listaHorarios = [];
+            const regexTurnos = /(T\d+|Día|Noche|Tarde|Turno\s*\d+)?\s*[:=-]?\s*(\b\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?\b)/gi;
+            let match;
+            while ((match = regexTurnos.exec(descTexto)) !== null) {
+                const etiqueta = match[1] ? match[1].trim() : `Turno ${listaHorarios.length + 1}`;
+                const hora = match[2].trim();
+                listaHorarios.push({
+                    etiquetaTurno: etiqueta,
+                    formatoCivil: hora,
+                    formatoMilitar: hora.replace(/\s*[AaPp][Mm]/i, '').trim()
+                });
+            }
+            return listaHorarios;
+        }
+
+        async function procesarGeoJsonDirecto(file) {
+            const feedback = document.getElementById("fileFeedbackRuta");
+            const rawText = await file.text();
+            const geo = JSON.parse(rawText);
+            const features = Array.isArray(geo.features) ? geo.features : [];
+
+            const paradas = [];
+            const lineasAsfalto = [];
+            let contador = 1;
+
+            features.forEach(f => {
+                if (!f || !f.geometry) return;
+                const props = f.properties || {};
+                const nombre = props.name || props.nombre || props.referencia || `Parada #${contador}`;
+                const desc = props.description || props.horario || "";
+
+                if (f.geometry.type === "Point" && Array.isArray(f.geometry.coordinates)) {
+                    const lng = parseFloat(f.geometry.coordinates[0]);
+                    const lat = parseFloat(f.geometry.coordinates[1]);
+                    if (!isNaN(lat) && !isNaN(lng)) {
+                        paradas.push({
+                            numeroParada: contador++,
+                            referenciaOriginal: nombre,
+                            callePrincipal: nombre,
+                            municipioParada: props.municipio || "General",
+                            coordenadasAbordaje: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+                            lat,
+                            lng,
+                            horarios: parsearHorariosDesdeTexto(desc)
+                        });
+                    }
+                } else if (f.geometry.type === "LineString" && Array.isArray(f.geometry.coordinates)) {
+                    f.geometry.coordinates.forEach(c => {
+                        const lng = parseFloat(c[0]);
+                        const lat = parseFloat(c[1]);
+                        if (!isNaN(lat) && !isNaN(lng)) lineasAsfalto.push([lat, lng]);
+                    });
+                }
+            });
+
+            const nombreSugerido = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").toUpperCase();
+            document.getElementById("inputNombreRutaManual").value = nombreSugerido;
+
+            rutasMultiFolderCargadas = [{
+                nombreRuta: nombreSugerido,
+                paradas,
+                trazadoVial: lineasAsfalto.length > 0 ? lineasAsfalto : null
+            }];
+
+            vistaPreviaPuntos = paradas.map(p => ({
+                clave: `parada_${p.numeroParada}`,
+                rutaNombre: nombreSugerido,
+                referenciaOriginal: p.referenciaOriginal,
+                colonia: (p.horarios || []).map(h => h.formatoCivil).join(" / "),
+                municipio: p.municipioParada,
+                coordenadas: p.coordenadasAbordaje,
+                lat: p.lat,
+                lng: p.lng,
+                horarios: p.horarios || []
+            }));
+
+            trazadoVialRuta = lineasAsfalto.length > 0 ? lineasAsfalto : null;
+            renderizarTablaYMapa();
+            feedback.innerText = `✅ GeoJSON procesado: ${paradas.length} paradas y ${lineasAsfalto.length} vértices de asfalto.`;
+        }
+
         async function procesarArchivoRutaKML(file) {
             const feedback = document.getElementById("fileFeedbackRuta");
             feedback.classList.remove("hidden");
@@ -930,11 +1049,16 @@
 
             const ext = file.name.split('.').pop().toLowerCase();
             vistaPreviaPuntos = [];
+            rutasMultiFolderCargadas = [];
             markersGroup.clearLayers();
             polylineGroup.clearLayers();
             trazadoVialRuta = null;
 
             try {
+                if (ext === 'geojson' || ext === 'json') {
+                    return await procesarGeoJsonDirecto(file);
+                }
+
                 let kmlTexto = "";
                 if (ext === 'kmz') {
                     const zip = new JSZip();
@@ -944,72 +1068,110 @@
                     kmlTexto = await zipDoc.files[kmlKey].async("text");
                 } else if (ext === 'kml') {
                     kmlTexto = await file.text();
-                } else if (ext === 'geojson' || ext === 'json') {
-                    return procesarGeoJsonDirecto(file);
                 }
 
                 const parser = new DOMParser();
                 const xmlDoc = parser.parseFromString(kmlTexto.replace(/xmlns(:\w+)?="[^"]*"/g, '').replace(/<(\/)?(\w+):/g, '<$1'), "text/xml");
-                const placemarks = Array.from(xmlDoc.getElementsByTagName("Placemark"));
 
-                const paradas = [];
-                const lineasAsfalto = [];
-                let contador = 1;
+                function extraerContenedorKML(contenedorEl) {
+                    const placemarks = Array.from(contenedorEl.getElementsByTagName("Placemark"));
+                    const paradas = [];
+                    const lineasAsfalto = [];
+                    let contador = 1;
 
-                placemarks.forEach(pm => {
-                    const pt = pm.getElementsByTagName("Point")[0];
-                    if (pt) {
-                        const nombre = pm.getElementsByTagName("name")[0]?.textContent?.trim() || `Parada #${contador}`;
-                        const cText = pt.getElementsByTagName("coordinates")[0]?.textContent?.trim();
-                        if (cText) {
-                            const partes = cText.split(/\s+/)[0].split(",");
-                            const lng = parseFloat(partes[0]);
-                            const lat = parseFloat(partes[1]);
-                            if (!isNaN(lat) && !isNaN(lng)) {
-                                paradas.push({
-                                    numeroParada: contador++,
-                                    referenciaOriginal: nombre,
-                                    callePrincipal: nombre,
-                                    municipioParada: "General",
-                                    coordenadasAbordaje: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
-                                    lat: lat,
-                                    lng: lng
+                    placemarks.forEach(pm => {
+                        const pt = pm.getElementsByTagName("Point")[0];
+                        if (pt) {
+                            const nombre = pm.getElementsByTagName("name")[0]?.textContent?.trim() || `Parada #${contador}`;
+                            const desc = pm.getElementsByTagName("description")[0]?.textContent?.trim() || "";
+                            const cText = pt.getElementsByTagName("coordinates")[0]?.textContent?.trim();
+                            if (cText) {
+                                const partes = cText.split(/\s+/)[0].split(",");
+                                const lng = parseFloat(partes[0]);
+                                const lat = parseFloat(partes[1]);
+                                if (!isNaN(lat) && !isNaN(lng)) {
+                                    paradas.push({
+                                        numeroParada: contador++,
+                                        referenciaOriginal: nombre,
+                                        callePrincipal: nombre,
+                                        municipioParada: "General",
+                                        coordenadasAbordaje: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+                                        lat: lat,
+                                        lng: lng,
+                                        horarios: parsearHorariosDesdeTexto(desc)
+                                    });
+                                }
+                            }
+                        }
+
+                        const ls = pm.getElementsByTagName("LineString")[0];
+                        if (ls) {
+                            const coordsStr = ls.getElementsByTagName("coordinates")[0]?.textContent?.trim();
+                            if (coordsStr) {
+                                coordsStr.split(/\s+/).forEach(pair => {
+                                    const c = pair.split(",");
+                                    const lng = parseFloat(c[0]);
+                                    const lat = parseFloat(c[1]);
+                                    if (!isNaN(lat) && !isNaN(lng)) lineasAsfalto.push([lat, lng]);
                                 });
                             }
                         }
-                    }
+                    });
 
-                    const ls = pm.getElementsByTagName("LineString")[0];
-                    if (ls) {
-                        const coordsStr = ls.getElementsByTagName("coordinates")[0]?.textContent?.trim();
-                        if (coordsStr) {
-                            coordsStr.split(/\s+/).forEach(pair => {
-                                const c = pair.split(",");
-                                const lng = parseFloat(c[0]);
-                                const lat = parseFloat(c[1]);
-                                if (!isNaN(lat) && !isNaN(lng)) lineasAsfalto.push([lat, lng]);
+                    return { paradas, lineasAsfalto };
+                }
+
+                const folders = Array.from(xmlDoc.getElementsByTagName("Folder"));
+                const nombreSugerido = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").toUpperCase();
+
+                if (folders.length > 0) {
+                    folders.forEach(folder => {
+                        const nomFolder = (folder.getElementsByTagName("name")[0]?.textContent?.trim() || "Ruta KML").replace(/^Ruta:\s*/i, '').trim();
+                        const { paradas, lineasAsfalto } = extraerContenedorKML(folder);
+                        if (paradas.length > 0) {
+                            rutasMultiFolderCargadas.push({
+                                nombreRuta: nomFolder,
+                                paradas,
+                                trazadoVial: lineasAsfalto.length > 0 ? lineasAsfalto : null
                             });
                         }
+                    });
+                } else {
+                    const { paradas, lineasAsfalto } = extraerContenedorKML(xmlDoc);
+                    if (paradas.length > 0) {
+                        rutasMultiFolderCargadas.push({
+                            nombreRuta: nombreSugerido,
+                            paradas,
+                            trazadoVial: lineasAsfalto.length > 0 ? lineasAsfalto : null
+                        });
                     }
+                }
+
+                const todasLineas = [];
+                rutasMultiFolderCargadas.forEach((rt, rIdx) => {
+                    if (Array.isArray(rt.trazadoVial)) todasLineas.push(...rt.trazadoVial);
+                    rt.paradas.forEach(p => {
+                        vistaPreviaPuntos.push({
+                            clave: `r${rIdx + 1}_p${p.numeroParada}`,
+                            rutaNombre: rt.nombreRuta,
+                            referenciaOriginal: p.referenciaOriginal,
+                            colonia: (p.horarios || []).map(h => h.formatoCivil).join(" / "),
+                            municipio: p.municipioParada,
+                            coordenadas: p.coordenadasAbordaje,
+                            lat: p.lat,
+                            lng: p.lng,
+                            horarios: p.horarios || []
+                        });
+                    });
                 });
 
-                vistaPreviaPuntos = paradas.map(p => ({
-                    clave: `parada_${p.numeroParada}`,
-                    referenciaOriginal: p.referenciaOriginal,
-                    colonia: "",
-                    municipio: p.municipioParada,
-                    coordenadas: p.coordenadasAbordaje,
-                    lat: p.lat,
-                    lng: p.lng
-                }));
-
-                trazadoVialRuta = lineasAsfalto.length > 0 ? lineasAsfalto : null;
-
-                const nombreSugerido = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").toUpperCase();
-                document.getElementById("inputNombreRutaManual").value = nombreSugerido;
+                trazadoVialRuta = todasLineas.length > 0 ? todasLineas : null;
+                document.getElementById("inputNombreRutaManual").value = rutasMultiFolderCargadas.length === 1
+                    ? rutasMultiFolderCargadas[0].nombreRuta
+                    : `${nombreSugerido} (${rutasMultiFolderCargadas.length} RUTAS)`;
 
                 renderizarTablaYMapa();
-                feedback.innerText = `✅ Procesado: ${paradas.length} paradas y ${lineasAsfalto.length} vértices de asfalto.`;
+                feedback.innerText = `✅ Procesado: ${rutasMultiFolderCargadas.length} ruta(s) y ${vistaPreviaPuntos.length} paradas.`;
             } catch (err) {
                 feedback.innerText = `Error: ${err.message}`;
                 alert("Error procesando KML: " + err.message);
@@ -1017,53 +1179,61 @@
         }
 
         async function inyectarRutaEmpresarialFirebase() {
-            if (vistaPreviaPuntos.length === 0) return alert("⚠️ No hay paradas de ruta cargadas.");
+            if (rutasMultiFolderCargadas.length === 0) return alert("⚠️ No hay paradas de ruta cargadas.");
 
-            const empresaNombre = document.getElementById("selectEmpresaRuta").value.trim();
-            const rutaNombre = document.getElementById("inputNombreRutaManual").value.trim();
+            const empresaSeleccionada = document.getElementById("selectEmpresaRuta").value.trim();
+            const rutaNombreInput = document.getElementById("inputNombreRutaManual").value.trim();
 
-            if (!empresaNombre) return alert("Debes seleccionar una Empresa Cliente.");
-            if (!rutaNombre) return alert("Debes asignar un nombre a la Ruta.");
+            if (!empresaSeleccionada) return alert("Debes seleccionar una Empresa Cliente.");
+            if (!rutaNombreInput) return alert("Debes asignar un nombre a la Ruta.");
 
-            // Sanitización canónica continua para la clave de empresa
-            const empKey = sanitizarKey(empresaNombre);
-            // La clave de ruta se mantiene limpia y normalizada
-            const rutKey = rutaNombre.toLowerCase().trim()
-                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                .replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+            const metaEmp = resolverEmpresaCanonica(empresaSeleccionada);
+            const empKey = metaEmp.empresaKey;
+            const updatesBatch = {};
 
-            const paradasCanonica = vistaPreviaPuntos.map((r, idx) => ({
-                numeroParada: idx + 1,
-                referenciaOriginal: r.referenciaOriginal,
-                callePrincipal: r.referenciaOriginal,
-                cruceInterseccion: "",
-                coloniaFraccionamiento: "",
-                municipioParada: r.municipio || "General",
-                coordenadasAbordaje: r.coordenadas,
-                estadoGeocodificacion: "Exacta (KML Oficial)",
-                horarios: []
-            }));
+            rutasMultiFolderCargadas.forEach((rt, idx) => {
+                const nombreFinalRuta = (rutasMultiFolderCargadas.length === 1) ? rutaNombreInput : rt.nombreRuta;
+                const rutKey = nombreFinalRuta.toLowerCase().trim()
+                    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                    .replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || `ruta_${idx + 1}`;
 
-            const payloadRuta = {
-                idRuta: rutKey,
-                nombreRuta: rutaNombre,
-                empresaDestino: empresaNombre,
-                empresaKey: empKey,
-                municipio: paradasCanonica[0]?.municipioParada || "General",
-                estado: "Nuevo León",
-                estadoMunicipio: `${paradasCanonica[0]?.municipioParada || 'General'}, Nuevo León`,
-                puntosAbordaje: paradasCanonica.map(p => p.referenciaOriginal).join(", "),
-                coordenadasAbordaje: paradasCanonica[0]?.coordenadasAbordaje || "",
-                distanciaTotalKm: "0.0",
-                tiempoEstimadoMin: 0,
-                paradas: paradasCanonica,
-                trazadoVial: trazadoVialRuta || paradasCanonica.map(p => [parseFloat(p.coordenadasAbordaje.split(",")[0]), parseFloat(p.coordenadasAbordaje.split(",")[1])]),
-                fechaActualizacion: new Date().toISOString()
-            };
+                const paradasCanonica = rt.paradas.map((r, pIdx) => ({
+                    numeroParada: pIdx + 1,
+                    referenciaOriginal: r.referenciaOriginal,
+                    callePrincipal: r.referenciaOriginal,
+                    cruceInterseccion: "",
+                    coloniaFraccionamiento: "",
+                    municipioParada: r.municipioParada || "General",
+                    coordenadasAbordaje: r.coordenadasAbordaje,
+                    estadoGeocodificacion: "Exacta (KML Oficial)",
+                    horarios: Array.isArray(r.horarios) ? r.horarios : []
+                }));
+
+                const setHorarios = new Set();
+                paradasCanonica.forEach(p => (p.horarios || []).forEach(h => { if (h.formatoCivil) setHorarios.add(h.formatoCivil); }));
+
+                updatesBatch[`rutas/${empKey}/${rutKey}`] = {
+                    idRuta: rutKey,
+                    nombreRuta: nombreFinalRuta,
+                    empresaDestino: metaEmp.nombreComercial,
+                    empresaKey: empKey,
+                    municipio: paradasCanonica[0]?.municipioParada || "General",
+                    estado: "Nuevo León",
+                    estadoMunicipio: `${paradasCanonica[0]?.municipioParada || 'General'}, Nuevo León`,
+                    puntosAbordaje: paradasCanonica.map(p => p.referenciaOriginal).join(", "),
+                    horarioPaso: Array.from(setHorarios).join(" / ") || "No especificado",
+                    coordenadasAbordaje: paradasCanonica[0]?.coordenadasAbordaje || "",
+                    distanciaTotalKm: "0.0",
+                    tiempoEstimadoMin: 0,
+                    paradas: paradasCanonica,
+                    trazadoVial: rt.trazadoVial || paradasCanonica.map(p => [parseFloat(p.coordenadasAbordaje.split(",")[0]), parseFloat(p.coordenadasAbordaje.split(",")[1])]),
+                    fechaActualizacion: new Date().toISOString()
+                };
+            });
 
             try {
-                await set(ref(db, `rutas/${empKey}/${rutKey}`), payloadRuta);
-                alert(`✅ Éxito: La ruta "${rutaNombre}" de ${empresaNombre} fue inyectada a Firebase en nodo limpio [${empKey}].`);
+                await update(ref(db), updatesBatch);
+                alert(`✅ Éxito: Se inyectaron ${rutasMultiFolderCargadas.length} ruta(s) de ${metaEmp.nombreComercial} a Firebase en nodo continuo [${empKey}].`);
             } catch (e) {
                 alert(`Fallo al inyectar ruta: ${e.message}`);
             }
@@ -1106,18 +1276,18 @@
 
                 if (!isNaN(lat) && !isNaN(lng)) {
                     bounds.push([lat, lng]);
-                    const mk = L.marker([lat, lng], { icon: crearIconoPin(idx + 1, '#0284c7') }).addTo(markersGroup);
-                    mk.bindPopup(`<b>${item.referenciaOriginal}</b><br><span class="text-xs text-cyber-cyan font-mono">${lat}, ${lng}</span>`);
+                    const mk = L.marker([lat, lng], { icon: crearIconoLagrimaGPS(idx + 1, '#0284c7') }).addTo(markersGroup);
+                    mk.bindPopup(`<b>${escapeHtml(item.referenciaOriginal)}</b><br><span class="text-xs text-cyber-cyan font-mono">${lat}, ${lng}</span>`);
                 }
 
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-800/40 border-b border-cyber-border/40 text-slate-300";
                 tr.innerHTML = `
-                    <td class="p-2.5 font-mono text-[10px] text-slate-400 select-all">${item.clave || ('#' + (idx + 1))}</td>
-                    <td class="p-2.5 font-semibold text-white">${item.referenciaOriginal || ''}</td>
-                    <td class="p-2.5 text-slate-400">${item.colonia || '-'}</td>
-                    <td class="p-2.5 text-cyber-cyan">${item.municipio || 'General'}</td>
-                    <td class="p-2.5 font-mono text-emerald-400">${item.coordenadas || ''}</td>
+                    <td class="p-2.5 font-mono text-[10px] text-slate-400 select-all">${escapeHtml(item.rutaNombre || item.clave || ('#' + (idx + 1)))}</td>
+                    <td class="p-2.5 font-semibold text-white">${escapeHtml(item.referenciaOriginal || '')}</td>
+                    <td class="p-2.5 text-slate-400">${escapeHtml(item.colonia || '-')}</td>
+                    <td class="p-2.5 text-cyber-cyan">${escapeHtml(item.municipio || 'General')}</td>
+                    <td class="p-2.5 font-mono text-emerald-400">${escapeHtml(item.coordenadas || '')}</td>
                     <td class="p-2.5 text-center">
                         <button onclick="centrarCoordenadaEnMapa(${lat}, ${lng})" title="Centrar en mapa" class="bg-cyan-950 border border-cyan-500/50 text-cyber-cyan px-2 py-0.5 rounded text-xs">
                             🎯
@@ -1176,8 +1346,8 @@
 `;
             vistaPreviaPuntos.forEach((r, idx) => {
                 kmlString += `    <Placemark>
-      <name>${r.referenciaOriginal || ('Punto ' + (idx + 1))}</name>
-      <description>Municipio: ${r.municipio || 'General'}</description>
+      <name>${escapeHtml(r.referenciaOriginal || ('Punto ' + (idx + 1)))}</name>
+      <description>Municipio: ${escapeHtml(r.municipio || 'General')}</description>
       <Point><coordinates>${r.lng},${r.lat},0</coordinates></Point>
     </Placemark>\n`;
             });
@@ -1206,6 +1376,7 @@
         function ejecutarSanitizacionCache() {
             if (workerInstance) workerInstance.terminate();
             vistaPreviaPuntos = [];
+            rutasMultiFolderCargadas = [];
             trazadoVialRuta = null;
             markersGroup.clearLayers();
             polylineGroup.clearLayers();
