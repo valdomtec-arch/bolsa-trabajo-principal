@@ -348,7 +348,7 @@
                             <i class="fas fa-arrows-left-right text-[10px]"></i> Periodo (Rango)
                         </button>
                         <button type="button" id="btnSupLimpiarFiltrosFecha" onclick="limpiarTodosFiltrosFechaSup()" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition flex items-center gap-1">
-                            <i class="fas fa-xmark"></i> Limpiar Fechas
+                            <i class="fas fa-xmark"></i> Limpiar Filtros
                         </button>
                     </div>
                 </div>
@@ -372,7 +372,7 @@
                 <div class="pt-2 border-t border-white/10 space-y-1.5">
                     <div class="flex items-center justify-between flex-wrap gap-1">
                         <span class="text-[11px] font-mono uppercase text-amber-400 font-bold flex items-center gap-1.5">
-                            <i class="fas fa-tags"></i> Filtro Independiente por Estatus (Clic para activar / desactivar — Evalúa fecha de alta en ese estatus):
+                            <i class="fas fa-tags"></i> Filtro por Estatus (Clic para activar / desactivar — Solo estatus actual, o movimientos del periodo si hay fecha activa):
                         </span>
                         <span id="txtSupEstatusFiltroInfo" class="text-[10.5px] font-mono text-slate-400">Ningún estatus anclado (mostrando todos)</span>
                     </div>
@@ -833,7 +833,39 @@
         }
 
         // =========================================================================
-        // RESOLUCIÓN DE FECHA DE ALTA INDEPENDIENTE POR CADA ESTATUS
+        // NORMALIZACIÓN HORARIA UNIFICADA (HOMOLOGADA CON M3_AGENDA)
+        // =========================================================================
+        function extraerFechaEstandar(valorFecha) {
+            if (!valorFecha) return "";
+            const str = valorFecha.toString().trim();
+            if (!str) return "";
+
+            if (str.includes("T") && (str.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(str))) {
+                const dIso = new Date(str);
+                if (!isNaN(dIso.getTime())) {
+                    return formatearFechaLocal(dIso);
+                }
+            }
+
+            const matchIso = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+            if (matchIso) {
+                return `${matchIso[1]}-${matchIso[2].padStart(2, '0')}-${matchIso[3].padStart(2, '0')}`;
+            }
+
+            const matchLatam = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+            if (matchLatam) {
+                return `${matchLatam[3]}-${matchLatam[2].padStart(2, '0')}-${matchLatam[1].padStart(2, '0')}`;
+            }
+
+            const d = new Date(str);
+            if (!isNaN(d.getTime())) {
+                return formatearFechaLocal(d);
+            }
+            return "";
+        }
+
+        // =========================================================================
+        // RESOLUCIÓN DE FECHA DE ALTA INDEPENDIENTE POR CADA ESTATUS (SIN RUIDO)
         // =========================================================================
         function obtenerFechaAltaPorEstatus(postulante, estatusObjetivo) {
             if (!postulante) return "";
@@ -869,8 +901,7 @@
                 postulante.fechaEntrevista,
                 postulante.diaEntrevista,
                 postulante.fechaContratacion,
-                postulante.fechaTrabajando,
-                postulante.ultimaActualizacion
+                postulante.fechaTrabajando
             ].forEach(f => {
                 const limpio = extraerFechaEstandar(f);
                 if (limpio) fechas.add(limpio);
@@ -882,6 +913,12 @@
                     if (limpio) fechas.add(limpio);
                 });
             }
+
+            if (fechas.size === 0 && postulante.fechaCreacion) {
+                const fCreacion = extraerFechaEstandar(postulante.fechaCreacion);
+                if (fCreacion) fechas.add(fCreacion);
+            }
+
             return fechas;
         }
 
@@ -909,7 +946,11 @@
             if (modoTemporalGeneralSup === 'PERIODO') {
                 const ini = document.getElementById("inputSupFechaPeriodoInicio")?.value || "";
                 const fin = document.getElementById("inputSupFechaPeriodoFin")?.value || "";
-                if (ini && fin) return fechaStr >= ini && fechaStr <= fin;
+                if (ini && fin) {
+                    const minF = ini <= fin ? ini : fin;
+                    const maxF = ini <= fin ? fin : ini;
+                    return fechaStr >= minF && fechaStr <= maxF;
+                }
                 if (ini) return fechaStr >= ini;
                 if (fin) return fechaStr <= fin;
                 return true;
@@ -921,24 +962,20 @@
             if (!postulante) return false;
             const estatus = normalizarEstatus(postulante.estatus || postulante.status);
 
-            if (estatusTemporalSeleccionadoSup) {
+            if (estatusTemporalSeleccionadoSup && !modoTemporalGeneralSup) {
+                // CASO 1: Solo chip de estatus activo -> Filtrar estrictamente por el estatus actual
+                return estatus === estatusTemporalSeleccionadoSup;
+            } else if (estatusTemporalSeleccionadoSup && modoTemporalGeneralSup) {
+                // CASO 2: Chip de estatus + Rango temporal activos -> Filtrar por fecha de ingreso a ese estatus
                 const fechaAltaEstatus = obtenerFechaAltaPorEstatus(postulante, estatusTemporalSeleccionadoSup);
-                const tieneEseEstatusOFecha = (estatus === estatusTemporalSeleccionadoSup) || Boolean(fechaAltaEstatus);
-                if (!tieneEseEstatusOFecha) return false;
-
-                if (modoTemporalGeneralSup) {
-                    if (!fechaAltaEstatus || !fechaCoincideConFiltroTemporalSup(fechaAltaEstatus)) return false;
-                }
-            } else if (modoTemporalGeneralSup) {
+                return Boolean(fechaAltaEstatus && fechaCoincideConFiltroTemporalSup(fechaAltaEstatus));
+            } else if (!estatusTemporalSeleccionadoSup && modoTemporalGeneralSup) {
+                // CASO 3: Solo rango temporal activo -> Evaluar hitos operativos reales (sin ultimaActualizacion)
                 const fechasCand = obtenerTodasFechasOperativasCandidato(postulante);
-                let algunaCoincide = false;
                 for (const f of fechasCand) {
-                    if (fechaCoincideConFiltroTemporalSup(f)) {
-                        algunaCoincide = true;
-                        break;
-                    }
+                    if (fechaCoincideConFiltroTemporalSup(f)) return true;
                 }
-                if (!algunaCoincide) return false;
+                return false;
             }
             return true;
         }
@@ -1234,7 +1271,11 @@
             const txtInfo = document.getElementById("txtSupEstatusFiltroInfo");
             if (txtInfo) {
                 if (estatusTemporalSeleccionadoSup) {
-                    txtInfo.innerHTML = `Anclado a estatus: <strong class="text-cyan-300">${escapeHtml(estatusTemporalSeleccionadoSup)}</strong> (fecha de alta en ese estatus)`;
+                    if (modoTemporalGeneralSup) {
+                        txtInfo.innerHTML = `Estatus: <strong class="text-cyan-300">${escapeHtml(estatusTemporalSeleccionadoSup)}</strong> + Rango de fecha activo (movimientos en ese estatus)`;
+                    } else {
+                        txtInfo.innerHTML = `Filtrando estrictamente estatus actual: <strong class="text-cyan-300">${escapeHtml(estatusTemporalSeleccionadoSup)}</strong>`;
+                    }
                 } else {
                     txtInfo.textContent = "Ningún estatus anclado (mostrando todos)";
                 }
@@ -1496,18 +1537,6 @@
             if (s.includes("entrevist") || s.includes("cita")) return "Entrevista";
             if (s.includes("proceso")) return "En Proceso";
             return "Postulado";
-        }
-
-        function extraerFechaEstandar(valorFecha) {
-            if (!valorFecha) return "";
-            const str = valorFecha.toString().trim();
-            const matchIso = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-            if (matchIso) return `${matchIso[1]}-${matchIso[2].padStart(2, '0')}-${matchIso[3].padStart(2, '0')}`;
-            const d = new Date(str);
-            if (!isNaN(d.getTime())) {
-                return formatearFechaLocal(d);
-            }
-            return "";
         }
 
         function extraerMunicipioDeRuta(rutaTexto) {
