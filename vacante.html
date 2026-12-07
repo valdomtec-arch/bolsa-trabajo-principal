@@ -1831,6 +1831,26 @@
             .replace(/[^a-z0-9]/g, "");
     };
 
+    // Extractor unificado de Notas Adicionales (homologado con m2_vacantes.html)
+    function resolverNotasUnificadas(obj) {
+        if (!obj || typeof obj !== 'object') return "";
+        const candidatos = [
+            obj.infoGeneral,
+            obj.informacionGeneral,
+            obj.informacion_general,
+            obj.notas,
+            obj.observaciones
+        ];
+        const unicos = [];
+        candidatos.forEach(val => {
+            const limpio = String(val ?? "").trim();
+            if (limpio && !unicos.some(u => u.toLowerCase() === limpio.toLowerCase())) {
+                unicos.push(limpio);
+            }
+        });
+        return unicos.join("\n\n");
+    }
+
     function esTextoPlaceholder(valor) {
         const key = sanitizarCompacto(valor);
         if (!key) return true;
@@ -2502,7 +2522,7 @@
                         objetoEmpresaRaw = infoMaestra;
                         nombreEmpresaMaestro = infoMaestra.nombreComercial || infoMaestra.nombre || "";
                         divisionEmpresaMaestro = (infoMaestra.division || 'centro').toLowerCase();
-                        ubicacionEmpresaMaestro = infoMaestra.direccion || infoMaestra.ubicacion || "";
+                        ubicacionEmpresaMaestro = infoMaestra.direccion || infoMaestra.direcciones || infoMaestra.ubicacion || "";
                         bannersCorporativosEmpresa = infoMaestra.bannersCorporativos || "";
                         estatusOperativoEmpresa = infoMaestra.estatusOperativo || "Disponible";
 
@@ -2651,8 +2671,10 @@
 
         document.getElementById('vacanteActividades').innerText = data.actividades || 'No especificadas.';
         document.getElementById('vacanteBeneficios').innerText = data.beneficios || 'No especificados.';
-        const notasTexto = data.informacionGeneral || data.informacion_general || data.notas || data.observaciones;
-        document.getElementById('vacanteNotas').innerText = (notasTexto && notasTexto.trim().length > 0) ? notasTexto : 'Sin notas adicionales.';
+
+        // Homologado con M2: resuelve infoGeneral + campos legacy sin pérdida
+        const notasTexto = resolverNotasUnificadas(data);
+        document.getElementById('vacanteNotas').innerText = notasTexto ? notasTexto : 'Sin notas adicionales.';
 
         aplicarReglasSemaforoGlobal();
         configurarMazorcaBanners(data);
@@ -2687,7 +2709,9 @@
         }
 
         if (bannersVacante.length > 0) {
-            arrayBannersRevolver.push(bannersVacante[0]);
+            bannersVacante.forEach(urlVac => {
+                if (!arrayBannersRevolver.includes(urlVac)) arrayBannersRevolver.push(urlVac);
+            });
             bannersCorp.forEach(urlCorp => {
                 if (!arrayBannersRevolver.includes(urlCorp)) arrayBannersRevolver.push(urlCorp);
             });
