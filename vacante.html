@@ -1838,8 +1838,11 @@
             obj.infoGeneral,
             obj.informacionGeneral,
             obj.informacion_general,
+            obj.notasAdicionales,
+            obj.notas_adicionales,
             obj.notas,
-            obj.observaciones
+            obj.observaciones,
+            obj.comentarios
         ];
         const unicos = [];
         candidatos.forEach(val => {
@@ -2487,6 +2490,31 @@
         return true;
     }
 
+    // =========================================================================
+    // PINTADO DE CAMPOS DE VACANTE (REUTILIZABLE EN APERTURA Y ACTUALIZACIÓN EN VIVO)
+    // =========================================================================
+    function pintarCamposDetalleVacante(data) {
+        const nombrePuestoReal = data.nombreVacante || data.vacanteNombre || data.puesto || 'Puesto Vacante';
+        document.getElementById('vacanteTitulo').innerText = nombrePuestoReal;
+        document.getElementById('vacanteEmpresa').innerText = nombreEmpresaMaestro || data.nombreComercial || empresaLimpia.toUpperCase();
+        
+        document.getElementById('detSalario').innerText = data.salario || 'No especificado';
+        const zonaTexto = data.lugarOrigen || ubicacionEmpresaMaestro || 'No especificado';
+        document.getElementById('detLugar').innerText = zonaTexto.includes('http') ? 'Ver en mapa' : zonaTexto;
+        document.getElementById('detTurnos').innerText = data.turnos || 'No especificado';
+        document.getElementById('detEdad').innerText = data.edad || 'Indistinto';
+        document.getElementById('detSexo').innerText = data.sexo || 'Indistinto';
+        document.getElementById('detExperiencia').innerText = data.experiencia || 'No requerida';
+        document.getElementById('detEscolaridad').innerText = data.escolaridad || 'No especificada';
+
+        document.getElementById('vacanteActividades').innerText = data.actividades || 'No especificadas.';
+        document.getElementById('vacanteBeneficios').innerText = data.beneficios || 'No especificados.';
+
+        // Homologado con M2: resuelve infoGeneral + campos legacy sin pérdida
+        const notasTexto = resolverNotasUnificadas(data);
+        document.getElementById('vacanteNotas').innerText = notasTexto ? notasTexto : 'Sin notas adicionales.';
+    }
+
     async function cargarDetallesVacante() {
         if ((!empresaLimpia && !empresaCompacta) || esTextoPlaceholder(empresaCompacta)) {
             document.getElementById('loading').innerHTML = `
@@ -2544,24 +2572,28 @@
             db.ref('vacantes_detalles').on('value', async function(snapshot) {
                 if (snapshot.exists()) {
                     const catalogoVacantes = snapshot.val();
-                    let dataRaw = catalogoVacantes[empresaLimpia] || catalogoVacantes[empresaCompacta] || (claveEmpresaM1Oficial ? catalogoVacantes[claveEmpresaM1Oficial] : null);
-
-                    if (!dataRaw) {
-                        const hitKey = Object.keys(catalogoVacantes).find(k => {
-                            const kComp = sanitizarCompacto(k);
-                            return kComp === empresaCompacta;
-                        });
-                        if (hitKey) dataRaw = catalogoVacantes[hitKey];
-                    }
                     
-                    if (dataRaw) {
-                        if (dataRaw.nombreVacante || dataRaw.vacanteNombre || dataRaw.puesto || dataRaw.salario) {
-                            todasLasVacantesEmpresa = {};
-                            const llaveUnica = (dataRaw.nombreVacante || dataRaw.puesto || "puesto_unico").replace(/\s+/g, '_').toLowerCase();
-                            todasLasVacantesEmpresa[llaveUnica] = dataRaw;
-                        } else {
-                            todasLasVacantesEmpresa = dataRaw;
+                    // Unifica coincidencias por sanitizarCompacto para cubrir llaves con mayúsculas/guiones de M2
+                    let dataRaw = {};
+                    let encontroCoincidencia = false;
+
+                    Object.entries(catalogoVacantes).forEach(([k, val]) => {
+                        if (!val || typeof val !== 'object') return;
+                        const kComp = sanitizarCompacto(k);
+                        const empM1Comp = claveEmpresaM1Oficial ? sanitizarCompacto(claveEmpresaM1Oficial) : "";
+                        if (k === rawParamEmpresa || k === empresaLimpia || kComp === empresaCompacta || (empM1Comp && kComp === empM1Comp)) {
+                            encontroCoincidencia = true;
+                            if (val.nombreVacante || val.vacanteNombre || val.puesto || val.salario) {
+                                const llaveUnica = val.puestoId || (val.nombreVacante || val.puesto || "puesto_unico").replace(/\s+/g, '_').toLowerCase();
+                                dataRaw[llaveUnica] = val;
+                            } else {
+                                Object.assign(dataRaw, val);
+                            }
                         }
+                    });
+                    
+                    if (encontroCoincidencia) {
+                        todasLasVacantesEmpresa = dataRaw;
 
                         const keys = Object.keys(todasLasVacantesEmpresa).filter(k => k !== 'undefined' && k !== '' && !esTextoPlaceholder(k));
                         if (keys.length === 0) {
@@ -2623,9 +2655,12 @@
                             listaContenedor.appendChild(cardItem);
                         });
                         
+                        // Refresco en tiempo real si ya hay una vacante abierta en pantalla
                         if (vacanteKeyDetectada && todasLasVacantesEmpresa[vacanteKeyDetectada]) {
                             datosVacanteGlobal = todasLasVacantesEmpresa[vacanteKeyDetectada];
+                            pintarCamposDetalleVacante(datosVacanteGlobal);
                             aplicarReglasSemaforoGlobal();
+                            equilibrarCargaVisualPagina();
                         }
 
                         await cargarCatalogoReclutadores();
@@ -2655,26 +2690,8 @@
         const data = todasLasVacantesEmpresa[key];
         datosVacanteGlobal = data;
         
-        const nombrePuestoReal = data.nombreVacante || data.vacanteNombre || data.puesto || 'Puesto Vacante';
-        document.getElementById('vacanteTitulo').innerText = nombrePuestoReal;
-        document.getElementById('vacanteEmpresa').innerText = nombreEmpresaMaestro || data.nombreComercial || empresaLimpia.toUpperCase();
         document.getElementById('vacanteVisitas').innerText = data.visitas ? (data.visitas + 1) : 1;
-        
-        document.getElementById('detSalario').innerText = data.salario || 'No especificado';
-        const zonaTexto = data.lugarOrigen || ubicacionEmpresaMaestro || 'No especificado';
-        document.getElementById('detLugar').innerText = zonaTexto.includes('http') ? 'Ver en mapa' : zonaTexto;
-        document.getElementById('detTurnos').innerText = data.turnos || 'No especificado';
-        document.getElementById('detEdad').innerText = data.edad || 'Indistinto';
-        document.getElementById('detSexo').innerText = data.sexo || 'Indistinto';
-        document.getElementById('detExperiencia').innerText = data.experiencia || 'No requerida';
-        document.getElementById('detEscolaridad').innerText = data.escolaridad || 'No especificada';
-
-        document.getElementById('vacanteActividades').innerText = data.actividades || 'No especificadas.';
-        document.getElementById('vacanteBeneficios').innerText = data.beneficios || 'No especificados.';
-
-        // Homologado con M2: resuelve infoGeneral + campos legacy sin pérdida
-        const notasTexto = resolverNotasUnificadas(data);
-        document.getElementById('vacanteNotas').innerText = notasTexto ? notasTexto : 'Sin notas adicionales.';
+        pintarCamposDetalleVacante(data);
 
         aplicarReglasSemaforoGlobal();
         configurarMazorcaBanners(data);
