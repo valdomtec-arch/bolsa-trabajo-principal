@@ -444,8 +444,13 @@
                         </div>
 
                         <div>
-                            <label class="block text-[10px] font-mono text-slate-400 uppercase mb-1">Información General Extra</label>
-                            <textarea id="infoGeneral" rows="2" placeholder="Notas, bonos o especificaciones..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-orange-500 resize-none"></textarea>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="infoGeneral" class="block text-[10px] font-mono text-amber-400 uppercase font-bold">
+                                    <i class="fas fa-note-sticky me-1"></i> Notas Adicionales / Información General Extra
+                                </label>
+                                <span class="text-[9.5px] font-mono text-slate-400">Visible en vacante.html • Acumulable</span>
+                            </div>
+                            <textarea id="infoGeneral" rows="3" placeholder="Bonos, papelería requerida, comedor, observaciones o datos extra que no encajen en otros campos..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500 resize-y"></textarea>
                         </div>
                     </div>
 
@@ -598,6 +603,36 @@
             return (str || "").toString().toLowerCase().trim()
                 .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
                 .replace(/[^a-z0-9]/g, "");
+        }
+
+        // Extractor unificado de Notas Adicionales (homologado con vacante.html)
+        function resolverNotasUnificadas(obj) {
+            if (!obj || typeof obj !== 'object') return "";
+            const candidatos = [
+                obj.infoGeneral,
+                obj.informacionGeneral,
+                obj.informacion_general,
+                obj.notas,
+                obj.observaciones
+            ];
+            const unicos = [];
+            candidatos.forEach(val => {
+                const limpio = String(val ?? "").trim();
+                if (limpio && !unicos.some(u => u.toLowerCase() === limpio.toLowerCase())) {
+                    unicos.push(limpio);
+                }
+            });
+            return unicos.join("\n\n");
+        }
+
+        function combinarNotasSinPerdida(notasPrevias, notasNuevas) {
+            const prev = String(notasPrevias || "").trim();
+            const next = String(notasNuevas || "").trim();
+            if (!prev) return next;
+            if (!next) return prev;
+            if (prev.toLowerCase().includes(next.toLowerCase())) return prev;
+            if (next.toLowerCase().includes(prev.toLowerCase())) return next;
+            return `${prev}\n\n${next}`;
         }
 
         function inicializarPerfilSeguridadM2() {
@@ -1137,7 +1172,13 @@
             btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Procesando con Gemini...`;
 
             const systemPrompt = `Eres un extractor experto de perfiles de empleo.
-Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
+Extrae todas las vacantes detectadas en un arreglo JSON estructurado.
+
+REGLA CRÍTICA DE CERO PÉRDIDA DE INFORMACIÓN:
+- Clasifica cada dato en su campo homologado correspondiente ("nombreVacante", "edad", "sexo", "escolaridad", "experiencia", "salario", "lugarOrigen", "mapaUrl", "turnos", "actividades", "beneficios").
+- TODO dato, requisito adicional, papelería/documentos requeridos, bonos especiales, tipo de contratación, restricciones o aclaración del contenido que NO encaje en los campos anteriores DEBES volcarlo íntegramente y ordenado con viñetas (•) dentro de "infoGeneral". Nunca omitas información útil para el candidato.
+
+Esquema JSON obligatorio:
 [
   {
     "nombreVacante": "Puesto comercial",
@@ -1151,7 +1192,7 @@ Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
     "turnos": "Horarios",
     "actividades": "Responsabilidades",
     "beneficios": "Prestaciones",
-    "infoGeneral": "Notas extra"
+    "infoGeneral": "Viñetas con todos los datos adicionales, papelería, bonos o notas no incluidas arriba"
   }
 ]`;
 
@@ -1189,7 +1230,8 @@ Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
                 tempVacantesExtraidas = parsed.map(item => ({
                     ...item,
                     lugarOrigen: item.lugarOrigen || fallbackDireccion,
-                    mapaUrl: item.mapaUrl || fallbackMapa
+                    mapaUrl: item.mapaUrl || fallbackMapa,
+                    infoGeneral: resolverNotasUnificadas(item)
                 }));
 
                 abrirModalMultivacantes(empKey, tempVacantesExtraidas);
@@ -1219,6 +1261,7 @@ Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
                             <h4 class="font-bold text-white text-sm">${escapeHtml(v.nombreVacante || 'Sin Nombre')}</h4>
                         </div>
                         <p class="text-xs text-slate-400"><strong>Salario:</strong> ${escapeHtml(v.salario || 'N/A')} • <strong>Ubicación:</strong> ${escapeHtml(v.lugarOrigen || 'General')}</p>
+                        ${v.infoGeneral ? `<p class="text-[11px] text-amber-300/90 line-clamp-2"><strong>Notas Extra:</strong> ${escapeHtml(v.infoGeneral)}</p>` : ''}
                     </div>
                     <button onclick="cargarUnaSolaVacanteAlFormulario(${idx})" class="w-full md:w-auto px-3.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded-lg text-xs transition flex items-center justify-center gap-1 shadow">
                         <i class="fas fa-arrow-right"></i> Cargar al Formulario
@@ -1238,12 +1281,20 @@ Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
             const item = tempVacantesExtraidas[index];
             if (!item) return;
 
+            // Conservar cualquier nota manual previa escrita antes de cargar desde IA
+            const notasEscritasPrevias = document.getElementById('infoGeneral')?.value || "";
+
             cancelarEdicionYLimpiar();
             const empKey = document.getElementById('selectEmpresa').value.trim();
             const baseSlug = generarPuestoIdEstructurado(empKey, item.nombreVacante || "vacante");
             item.puestoId = calcularIdUnicoConSufijo(baseSlug);
 
-            cargarObjetoEnFormulario(item);
+            const itemCombinado = {
+                ...item,
+                infoGeneral: combinarNotasSinPerdida(notasEscritasPrevias, resolverNotasUnificadas(item))
+            };
+
+            cargarObjetoEnFormulario(itemCombinado);
             cerrarModalMultivacantes();
             alert(`Vacante "${item.nombreVacante}" cargada en modo creación.`);
         }
@@ -1260,6 +1311,7 @@ Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
 
             let guardadas = 0;
             const bannersEmpresa = (cacheEmpresaActual && cacheEmpresaActual.bannersCorporativos) ? cacheEmpresaActual.bannersCorporativos : obtenerCadenaBannersFormulario();
+            const notasBaseFormulario = document.getElementById('infoGeneral')?.value || "";
             const batch = {};
 
             for (let item of tempVacantesExtraidas) {
@@ -1279,7 +1331,7 @@ Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
                     lugarOrigen: item.lugarOrigen || "",
                     mapaUrl: item.mapaUrl || "",
                     turnos: item.turnos || "",
-                    infoGeneral: item.infoGeneral || "",
+                    infoGeneral: combinarNotasSinPerdida(notasBaseFormulario, resolverNotasUnificadas(item)),
                     actividades: item.actividades || "",
                     beneficios: item.beneficios || "",
                     visitas: 1,
@@ -1344,7 +1396,7 @@ Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
             document.getElementById('lugarOrigen').value = d.lugarOrigen || d.ubicacion || "";
             document.getElementById('mapaUrl').value = d.mapaUrl || d.url_map || "";
             document.getElementById('turnos').value = d.turnos || d.horario || "";
-            document.getElementById('infoGeneral').value = d.infoGeneral || "";
+            document.getElementById('infoGeneral').value = resolverNotasUnificadas(d);
             document.getElementById('actividades').value = d.actividades || "";
             document.getElementById('beneficios').value = d.beneficios || d.prestaciones || "";
 
@@ -1352,7 +1404,8 @@ Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
                 ...d,
                 bannerUrl: obtenerCadenaBannersFormulario(),
                 lugarOrigen: document.getElementById('lugarOrigen').value,
-                mapaUrl: document.getElementById('mapaUrl').value
+                mapaUrl: document.getElementById('mapaUrl').value,
+                infoGeneral: document.getElementById('infoGeneral').value
             });
         }
 
@@ -1520,11 +1573,11 @@ Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
             }
         }
 
-        // UNIFICADOR DE SUBRAMAS EN VACANTES_DETALLES HACIA EL ID CANÓNICO DE M1
+        // UNIFICADOR DE SUBRAMAS Y NORMALIZADOR DE NOTAS EN VACANTES_DETALLES
         async function ejecutarSaneamientoVacantesM2() {
             if (usuarioSesion.nivel < 4) return alert("Acción restringida a Dirección General.");
 
-            if (!confirm("🛠️ UNIFICADOR DE VACANTES M2:\n\nConsolidará cualquier subrama dispersa dentro de 'vacantes_detalles/' hacia el ID oficial de empresa de M1.\n\n¿Deseas continuar?")) {
+            if (!confirm("🛠️ UNIFICADOR DE VACANTES M2:\n\nConsolidará subramas dispersas dentro de 'vacantes_detalles/' hacia el ID oficial de empresa de M1 y unificará las notas adicionales en 'infoGeneral'.\n\n¿Deseas continuar?")) {
                 return;
             }
 
@@ -1550,12 +1603,25 @@ Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
                     const empNombreComp = sanitizarCompacto(empData.nombreComercial || empData.nombre || "");
 
                     Object.entries(vacDetalles).forEach(([ramaKey, vacs]) => {
-                        if (ramaKey !== empKey && typeof vacs === 'object' && vacs !== null) {
+                        if (typeof vacs === 'object' && vacs !== null) {
                             const ramaComp = sanitizarCompacto(ramaKey);
                             if (ramaComp === empComp || (empNombreComp && ramaComp === empNombreComp)) {
                                 Object.entries(vacs).forEach(([vId, v]) => {
-                                    batchUpdates[`vacantes_detalles/${empKey}/${vId}`] = { ...v, empresa: empKey };
-                                    batchUpdates[`vacantes_detalles/${ramaKey}/${vId}`] = null;
+                                    if (!v || typeof v !== 'object') return;
+                                    const notasUnif = resolverNotasUnificadas(v);
+                                    const vacLimpia = {
+                                        ...v,
+                                        empresa: empKey,
+                                        infoGeneral: notasUnif,
+                                        informacionGeneral: null,
+                                        informacion_general: null,
+                                        notas: null,
+                                        observaciones: null
+                                    };
+                                    batchUpdates[`vacantes_detalles/${empKey}/${vId}`] = vacLimpia;
+                                    if (ramaKey !== empKey) {
+                                        batchUpdates[`vacantes_detalles/${ramaKey}/${vId}`] = null;
+                                    }
                                     reconectadas++;
                                 });
                             }
@@ -1567,7 +1633,7 @@ Extrae todas las vacantes detectadas en un arreglo JSON estructurado:
                     await update(ref(db), batchUpdates);
                 }
 
-                alert(`✅ Unificación completada: ${reconectadas} vacante(s) consolidadas en 'vacantes_detalles/'.`);
+                alert(`✅ Unificación completada: ${reconectadas} vacante(s) homologadas en 'vacantes_detalles/'.`);
                 await sincronizarTodoBajoDemanda();
                 alCambiarEmpresaSeleccionada();
 
