@@ -348,7 +348,7 @@
             </div>
         </div>
 
-        <!-- MÉTRICAS DE FECHA Y PERIODO (REEMPLAZA GRÁFICAS DEMOGRÁFICAS) -->
+        <!-- MÉTRICAS DE FECHA Y PERIODO -->
         <details id="detailsMetricasPeriodo" class="bg-cyber-card p-3 sm:p-4 rounded-2xl border border-cyber-border group">
             <summary class="text-xs sm:text-sm font-bold text-slate-200 uppercase tracking-wider flex items-center justify-between cursor-pointer select-none">
                 <span class="flex items-center gap-2">
@@ -406,7 +406,7 @@
                             <i class="fas fa-arrows-left-right text-[10px]"></i> Periodo (Rango)
                         </button>
                         <button type="button" id="btnLimpiarFiltrosFecha" onclick="limpiarTodosFiltrosFecha()" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition flex items-center gap-1">
-                            <i class="fas fa-xmark"></i> Limpiar Fechas
+                            <i class="fas fa-xmark"></i> Limpiar Filtros
                         </button>
                     </div>
                 </div>
@@ -415,22 +415,22 @@
                 <div id="contenedorInputsFechaGeneral" class="hidden pt-2 border-t border-cyber-border/50 flex flex-wrap items-center gap-3 text-xs font-mono">
                     <div id="boxInputDiaEspecifico" class="hidden flex items-center gap-2">
                         <label for="inputFechaDiaEspecifico" class="text-slate-300 font-bold">Fecha Exacta:</label>
-                        <input type="date" id="inputFechaDiaEspecifico" onchange="cargarPostulantes()" class="bg-cyber-card border border-cyber-accent/50 text-white rounded-lg px-2.5 py-1 text-xs font-mono">
+                        <input type="date" id="inputFechaDiaEspecifico" onchange="paginaActual=1; cargarPostulantes()" class="bg-cyber-card border border-cyber-accent/50 text-white rounded-lg px-2.5 py-1 text-xs font-mono">
                     </div>
                     <div id="boxInputPeriodoRango" class="hidden flex flex-wrap items-center gap-2">
                         <label for="inputFechaPeriodoInicio" class="text-slate-300 font-bold">Desde:</label>
-                        <input type="date" id="inputFechaPeriodoInicio" onchange="cargarPostulantes()" class="bg-cyber-card border border-cyber-accent/50 text-white rounded-lg px-2.5 py-1 text-xs font-mono">
+                        <input type="date" id="inputFechaPeriodoInicio" onchange="paginaActual=1; cargarPostulantes()" class="bg-cyber-card border border-cyber-accent/50 text-white rounded-lg px-2.5 py-1 text-xs font-mono">
                         <label for="inputFechaPeriodoFin" class="text-slate-300 font-bold">Hasta:</label>
-                        <input type="date" id="inputFechaPeriodoFin" onchange="cargarPostulantes()" class="bg-cyber-card border border-cyber-accent/50 text-white rounded-lg px-2.5 py-1 text-xs font-mono">
+                        <input type="date" id="inputFechaPeriodoFin" onchange="paginaActual=1; cargarPostulantes()" class="bg-cyber-card border border-cyber-accent/50 text-white rounded-lg px-2.5 py-1 text-xs font-mono">
                     </div>
                     <span id="txtResumenFiltroTemporalActivo" class="text-amber-300 font-bold"></span>
                 </div>
 
-                <!-- FILTRO INDEPENDIENTE ESTATUS POR ESTATUS (FECHA DE ALTA EN CADA ESTATUS) -->
+                <!-- FILTRO INDEPENDIENTE ESTATUS POR ESTATUS -->
                 <div class="pt-2 border-t border-cyber-border/50 space-y-1.5">
                     <div class="flex items-center justify-between flex-wrap gap-1">
                         <span class="text-[11px] font-mono uppercase text-cyber-amber font-bold flex items-center gap-1.5">
-                            <i class="fas fa-tags"></i> Filtro Independiente por Estatus (Clic para activar / desactivar — Evalúa fecha de alta en ese estatus):
+                            <i class="fas fa-tags"></i> Filtro por Estatus (Clic para activar / desactivar — Solo estatus actual, o movimientos del periodo si hay fecha activa):
                         </span>
                         <span id="txtEstatusFiltroInfo" class="text-[10.5px] font-mono text-slate-400">Ningún estatus anclado (mostrando todos)</span>
                     </div>
@@ -476,7 +476,7 @@
                     <label class="block text-xs font-mono uppercase text-cyber-accent mb-1 font-bold">
                         <i class="fas fa-briefcase me-1"></i> Vacante
                     </label>
-                    <select id="filtroVacante" onchange="cargarPostulantes()" class="w-full bg-cyber-bg border border-cyber-border rounded-xl p-2 text-xs sm:text-sm text-white focus:outline-none focus:border-cyber-accent touch-target">
+                    <select id="filtroVacante" onchange="paginaActual=1; cargarPostulantes()" class="w-full bg-cyber-bg border border-cyber-border rounded-xl p-2 text-xs sm:text-sm text-white focus:outline-none focus:border-cyber-accent touch-target">
                         <option value="TODAS">-- Todas las Vacantes --</option>
                     </select>
                 </div>
@@ -484,7 +484,7 @@
                     <label class="block text-xs font-mono uppercase text-cyber-accent mb-1 font-bold">
                         <i class="fas fa-user-check me-1"></i> Asesor Autorizado
                     </label>
-                    <select id="filtroOperador" onchange="cargarPostulantes()" class="w-full bg-cyber-bg border border-cyber-border rounded-xl p-2 text-xs sm:text-sm text-white focus:outline-none focus:border-cyber-accent touch-target">
+                    <select id="filtroOperador" onchange="paginaActual=1; cargarPostulantes()" class="w-full bg-cyber-bg border border-cyber-border rounded-xl p-2 text-xs sm:text-sm text-white focus:outline-none focus:border-cyber-accent touch-target">
                         <option value="TODOS">-- Todos en mi Célula --</option>
                     </select>
                 </div>
@@ -1007,21 +1007,56 @@
         }
 
         // =========================================================================
-        // RESOLUCIÓN DE FECHA DE ALTA INDEPENDIENTE POR CADA ESTATUS
+        // NORMALIZACIÓN HORARIA UNIFICADA (EVITA DESFASE UTC VS HORA LOCAL MÉXICO)
+        // =========================================================================
+        function extraerFechaEstandar(valorFecha) {
+            if (!valorFecha) return "";
+            const str = valorFecha.toString().trim();
+            if (!str) return "";
+
+            // Si viene con marca de tiempo ISO completa (ej. 2026-12-07T02:15:00.000Z), convertir a hora local primero
+            if (str.includes("T") && (str.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(str))) {
+                const dIso = new Date(str);
+                if (!isNaN(dIso.getTime())) {
+                    return formatearFechaLocal(dIso);
+                }
+            }
+
+            // Si ya es una fecha pura YYYY-MM-DD (o YYYY-MM-DD HH:mm sin zona UTC), respetar la fecha calendario exacta
+            const matchIso = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+            if (matchIso) {
+                return `${matchIso[1]}-${matchIso[2].padStart(2, '0')}-${matchIso[3].padStart(2, '0')}`;
+            }
+
+            // Formato DD/MM/YYYY o DD-MM-YYYY
+            const matchLatam = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+            if (matchLatam) {
+                return `${matchLatam[3]}-${matchLatam[2].padStart(2, '0')}-${matchLatam[1].padStart(2, '0')}`;
+            }
+
+            const d = new Date(str);
+            if (!isNaN(d.getTime())) {
+                return formatearFechaLocal(d);
+            }
+            return "";
+        }
+
+        // =========================================================================
+        // RESOLUCIÓN DE FECHA DE ALTA INDEPENDIENTE POR CADA ESTATUS (SIN RUIDO)
         // =========================================================================
         function obtenerFechaAltaPorEstatus(postulante, estatusObjetivo) {
             if (!postulante) return "";
             const est = normalizarEstatus(estatusObjetivo);
             const keyEstatus = sanitizarKey(est);
 
-            // 1. Buscar en el historial independiente de altas por estatus si existe
+            // 1. Prioridad máxima: bitácora exacta de fechas por estatus
             if (postulante.historialFechasEstatus && typeof postulante.historialFechasEstatus === 'object') {
                 const fHist = postulante.historialFechasEstatus[keyEstatus] || postulante.historialFechasEstatus[est];
                 const fHistLim = extraerFechaEstandar(fHist);
                 if (fHistLim) return fHistLim;
             }
 
-            // 2. Fallback a campos específicos históricos del expediente
+            // 2. Campos oficiales dedicados por hito
             if (est === "Postulado") {
                 return extraerFechaEstandar(postulante.fechaRegistro);
             }
@@ -1035,7 +1070,7 @@
                 return extraerFechaEstandar(postulante.fechaAltaEntrevista || postulante.fechaEntrevista || postulante.diaEntrevista);
             }
 
-            // 3. Para estatus intermedios/finales previos sin bitácora propia, si el candidato está actualmente en ese estatus usar ultimaActualizacion
+            // 3. Fallback controlado: solo si el candidato está HOY en ese estatus y no tiene bitácora previa
             const estatusActualCand = normalizarEstatus(postulante.estatus || postulante.status);
             if (estatusActualCand === est) {
                 return extraerFechaEstandar(postulante.ultimaActualizacion || postulante.fechaRegistro);
@@ -1048,15 +1083,15 @@
             const fechas = new Set();
             if (!postulante) return fechas;
 
-            const directas = [
+            // Solo hitos operativos reales (excluye ultimaActualizacion para evitar falsos positivos por ediciones menores)
+            const hitosDirectos = [
                 postulante.fechaRegistro,
                 postulante.fechaEntrevista,
                 postulante.diaEntrevista,
                 postulante.fechaContratacion,
-                postulante.fechaTrabajando,
-                postulante.ultimaActualizacion
+                postulante.fechaTrabajando
             ];
-            directas.forEach(f => {
+            hitosDirectos.forEach(f => {
                 const limpio = extraerFechaEstandar(f);
                 if (limpio) fechas.add(limpio);
             });
@@ -1067,6 +1102,13 @@
                     if (limpio) fechas.add(limpio);
                 });
             }
+
+            // Si un expediente antiguo no tiene ninguna fecha operativa ni historial, usar fechaRegistro/creación si existe
+            if (fechas.size === 0 && postulante.fechaCreacion) {
+                const fCreacion = extraerFechaEstandar(postulante.fechaCreacion);
+                if (fCreacion) fechas.add(fCreacion);
+            }
+
             return fechas;
         }
 
@@ -1099,7 +1141,11 @@
             if (modoTemporalGeneralActivo === 'PERIODO') {
                 const ini = document.getElementById("inputFechaPeriodoInicio")?.value || "";
                 const fin = document.getElementById("inputFechaPeriodoFin")?.value || "";
-                if (ini && fin) return fechaStr >= ini && fechaStr <= fin;
+                if (ini && fin) {
+                    const minF = ini <= fin ? ini : fin;
+                    const maxF = ini <= fin ? fin : ini;
+                    return fechaStr >= minF && fechaStr <= maxF;
+                }
                 if (ini) return fechaStr >= ini;
                 if (fin) return fechaStr <= fin;
                 return true;
@@ -1540,6 +1586,13 @@
                     ultimaActualizacion: new Date().toISOString()
                 };
 
+                if (nuevoEstatus === "Entrevista") {
+                    const fEntPrevia = extraerFechaEstandar(pActual.fechaAltaEntrevista || pActual.fechaEntrevista || pActual.diaEntrevista);
+                    const fEntDef = fEntPrevia || hoyStr;
+                    payload.fechaAltaEntrevista = fEntDef;
+                    historialPrevio[sanitizarKey("Entrevista")] = fEntDef;
+                }
+
                 if (nuevoEstatus === "Contratado") {
                     const fechaActualContratacion = extraerFechaEstandar(pActual.fechaContratacion);
                     const fechaContDefinitiva = fechaActualContratacion || hoyStr;
@@ -1733,7 +1786,11 @@
             const txtInfo = document.getElementById("txtEstatusFiltroInfo");
             if (txtInfo) {
                 if (estatusTemporalSeleccionado) {
-                    txtInfo.innerHTML = `Anclado a estatus: <strong class="text-cyan-300">${escapeHtml(estatusTemporalSeleccionado)}</strong> (fecha de alta en este estatus)`;
+                    if (modoTemporalGeneralActivo) {
+                        txtInfo.innerHTML = `Estatus: <strong class="text-cyan-300">${escapeHtml(estatusTemporalSeleccionado)}</strong> + Rango de fecha activo (movimientos en ese estatus)`;
+                    } else {
+                        txtInfo.innerHTML = `Filtrando estrictamente estatus actual: <strong class="text-cyan-300">${escapeHtml(estatusTemporalSeleccionado)}</strong>`;
+                    }
                 } else {
                     txtInfo.textContent = "Ningún estatus anclado (mostrando todos)";
                 }
@@ -1835,7 +1892,7 @@
         }
 
         // =========================================================================
-        // CÁLCULO DE MÉTRICAS DE FECHA Y PERIODO (REEMPLAZA GRÁFICAS DEMOGRÁFICAS)
+        // CÁLCULO DE MÉTRICAS DE FECHA Y PERIODO
         // =========================================================================
         function actualizarPanelMetricasFechaPeriodo(candidatosAutorizados) {
             const grid = document.getElementById("gridMetricasFechaPeriodo");
@@ -2200,20 +2257,6 @@
             return formatearFechaLocal(d);
         }
 
-        function extraerFechaEstandar(valorFecha) {
-            if (!valorFecha) return "";
-            const str = valorFecha.toString().trim();
-            const matchIso = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-            if (matchIso) return `${matchIso[1]}-${matchIso[2].padStart(2, '0')}-${matchIso[3].padStart(2, '0')}`;
-            const matchLatam = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
-            if (matchLatam) return `${matchLatam[3]}-${matchLatam[2].padStart(2, '0')}-${matchLatam[1].padStart(2, '0')}`;
-            const d = new Date(str);
-            if (!isNaN(d.getTime())) {
-                return formatearFechaLocal(d);
-            }
-            return "";
-        }
-
         function construirArbolDescendenteMatricial() {
             if (usuarioSesion.nivel >= 5 || (usuarioSesion.nivel === 4 && usuarioSesion.esDirector) || usuarioSesion.scope === 'global') {
                 usuarioSesion.equipoDescendenteIds = Object.keys(catalogoUsuarios);
@@ -2468,16 +2511,18 @@
 
                 if (filtroSoloDesfasadosActivo && (!estaEnSLA || horas <= HORAS_CRITICO_SLA)) return;
 
-                // FILTROS DE FECHA INDEPENDIENTES POR ESTATUS Y/O RANGO TEMPORAL GENERAL
-                if (estatusTemporalSeleccionado) {
+                // =====================================================================
+                // LÓGICA ESTRICTA Y SEPARADA DE FILTRO POR ESTATUS Y FILTRO POR FECHA
+                // =====================================================================
+                if (estatusTemporalSeleccionado && !modoTemporalGeneralActivo) {
+                    // CASO 1: Solo chip de estatus activo -> Filtrar estrictamente por el estatus actual del candidato
+                    if (estatus !== estatusTemporalSeleccionado) return;
+                } else if (estatusTemporalSeleccionado && modoTemporalGeneralActivo) {
+                    // CASO 2: Chip de estatus + Rango temporal activos -> Filtrar por fecha de ingreso a ese estatus
                     const fechaAltaEstatus = obtenerFechaAltaPorEstatus(p, estatusTemporalSeleccionado);
-                    const tieneEseEstatusOFecha = (estatus === estatusTemporalSeleccionado) || Boolean(fechaAltaEstatus);
-                    if (!tieneEseEstatusOFecha) return;
-
-                    if (modoTemporalGeneralActivo) {
-                        if (!fechaAltaEstatus || !fechaCoincideConFiltroTemporal(fechaAltaEstatus)) return;
-                    }
-                } else if (modoTemporalGeneralActivo) {
+                    if (!fechaAltaEstatus || !fechaCoincideConFiltroTemporal(fechaAltaEstatus)) return;
+                } else if (!estatusTemporalSeleccionado && modoTemporalGeneralActivo) {
+                    // CASO 3: Solo rango temporal activo -> Evaluar hitos operativos reales (sin ultimaActualizacion)
                     const fechasCand = obtenerTodasFechasOperativasCandidato(p);
                     let algunaCoincide = false;
                     for (const f of fechasCand) {
@@ -2962,6 +3007,13 @@
                     ultimaActualizacion: new Date().toISOString()
                 };
 
+                if (nuevoEstatus === "Entrevista") {
+                    const fEntPrevia = extraerFechaEstandar(pPrevio.fechaAltaEntrevista || pPrevio.fechaEntrevista || pPrevio.diaEntrevista);
+                    const fEntDef = fEntPrevia || hoyStr;
+                    updates.fechaAltaEntrevista = fEntDef;
+                    historialFechasEstatus[sanitizarKey("Entrevista")] = fEntDef;
+                }
+
                 if (nuevoEstatus === "Contratado") {
                     const fechaContPrevia = extraerFechaEstandar(pPrevio.fechaContratacion);
                     const fechaContDef = fechaContPrevia || hoyStr;
@@ -3065,7 +3117,7 @@
             const ws = XLSX.utils.json_to_sheet(dataExport);
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, "Agenda");
-            XLSX.writeFile(wb, `Reporte_Agenda_${new Date().toISOString().split('T')[0]}.xlsx`);
+            XLSX.writeFile(wb, `Reporte_Agenda_${obtenerFechaHoyStr()}.xlsx`);
         }
 
         function abrirModalConfirmacionLote() {
