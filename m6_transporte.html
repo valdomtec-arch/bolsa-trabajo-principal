@@ -164,9 +164,9 @@
                     </span>
                 </a>
 
-                <!-- BOTÓN MAESTRO DE SANEAMIENTO DE DUPLICADOS EN BASE DE DATOS -->
-                <button id="btnCorregirDuplicadosBD" onclick="migrarYSanitizarClavesEmpresa()" title="Unificar claves con guiones hacia formato continuo y eliminar duplicados en Firebase" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-mono text-xs px-3 py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-sm font-bold hidden">
-                    <i class="fas fa-compress-arrows-alt text-amber-400"></i> <span class="hidden sm:inline">Unificar BD</span>
+                <!-- BOTÓN MAESTRO DE UNIFICACIÓN Y LIMPIEZA DE RUTAS VIEJAS EN BD -->
+                <button id="btnCorregirDuplicadosBD" onclick="migrarYSanitizarClavesEmpresa()" title="Unificar claves viejas con guiones o espacios hacia formato continuo y limpiar duplicados en Firebase" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-mono text-xs px-3 py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-sm font-bold hidden">
+                    <i class="fas fa-compress-arrows-alt text-amber-400"></i> <span class="hidden sm:inline">Unificar Rutas BD</span>
                 </button>
 
                 <button id="btnSanitizar" onclick="ejecutarSanitizacionIntegral()" title="Purgar caché local y liberar memoria RAM del mapa" class="bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 border border-rose-500/40 font-mono text-xs px-3 py-2.5 rounded-xl flex items-center justify-center gap-2 transition-all shadow-sm font-bold hidden">
@@ -232,9 +232,6 @@
                     <p class="text-slate-400 text-xs mt-0.5">Mapa interactivo para auditar paradas y orientar al postulante en su punto de abordaje.</p>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
-                    <button id="btnGuardarRutasSync" onclick="guardarSincronizacionActiva()" title="Forzar guardado de rutas en Firebase" class="bg-cyber-cyan/20 hover:bg-cyber-cyan/40 text-cyber-cyan border border-cyber-cyan/40 text-xs px-3 py-1.5 rounded-lg font-mono font-bold transition-all flex items-center gap-1.5 shadow-sm hidden">
-                        <i class="fas fa-floppy-disk"></i> Guardar Rutas
-                    </button>
                     <button id="btnPurgarEmpresaMap" onclick="eliminarRutasPorEmpresaSeleccionada()" title="Borrar rutas de la empresa activa" class="bg-rose-500/20 hover:bg-rose-500/40 text-rose-400 border border-rose-500/40 text-xs px-3 py-1.5 rounded-lg font-mono font-bold transition-all flex items-center gap-1.5 shadow-sm hidden">
                         <i class="fas fa-trash"></i> Purgar Empresa
                     </button>
@@ -532,6 +529,15 @@
         const cacheRutasOSRM = new Map();
         const cacheGeocodingNominatim = new Map();
 
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         // -------------------------------------------------------------
         // RESOLUCIÓN DE IDENTIDAD Y APLICACIÓN DE GOBERNANZA RBAC
         // -------------------------------------------------------------
@@ -584,7 +590,7 @@
 
         function aplicarGobernanzaInterfazM6() {
             document.getElementById("userInfoM6").innerHTML = `
-                <i class="fas fa-user-shield"></i> Operador: <b>${usuarioSesion.nombre}</b> | Rol: <b>${usuarioSesion.rol}</b> (Nivel ${usuarioSesion.nivel})
+                <i class="fas fa-user-shield"></i> Operador: <b>${escapeHtml(usuarioSesion.nombre)}</b> | Rol: <b>${escapeHtml(usuarioSesion.rol)}</b> (Nivel ${usuarioSesion.nivel})
             `;
 
             const badgeScope = document.getElementById("badgeScopeM6");
@@ -592,7 +598,6 @@
             const btnMotorRutasIA = document.getElementById("btnMotorRutasIA");
             const btnSanitizar = document.getElementById("btnSanitizar");
             const btnCorregirDuplicadosBD = document.getElementById("btnCorregirDuplicadosBD");
-            const btnGuardarRutasSync = document.getElementById("btnGuardarRutasSync");
             const btnPurgarEmpresaMap = document.getElementById("btnPurgarEmpresaMap");
             const btnBorrarEmpresaTabla = document.getElementById("btnBorrarEmpresaTabla");
             const colFormulario = document.getElementById("columnaFormularioRuta");
@@ -606,7 +611,6 @@
                 btnMotorRutasIA.classList.remove("hidden");
                 btnSanitizar.classList.remove("hidden");
                 btnCorregirDuplicadosBD.classList.remove("hidden");
-                btnGuardarRutasSync.classList.remove("hidden");
                 btnPurgarEmpresaMap.classList.remove("hidden");
                 btnBorrarEmpresaTabla.classList.remove("hidden");
                 colFormulario.classList.remove("hidden");
@@ -617,7 +621,6 @@
                 badgeScope.textContent = `Scope: Coordinación (${usuarioSesion.empresas.length} Empresas)`;
                 
                 btnMotorRutasIA.classList.remove("hidden");
-                btnGuardarRutasSync.classList.remove("hidden");
                 colFormulario.classList.remove("hidden");
                 colCatalogo.className = "lg:col-span-8 bg-cyber-card p-4 sm:p-5 rounded-xl border border-cyber-border shadow-xl flex flex-col justify-between space-y-4";
 
@@ -824,19 +827,19 @@
                 const divRuta = document.createElement("div");
                 divRuta.className = "bg-cyber-bg border border-cyber-border rounded-xl overflow-hidden";
                 divRuta.innerHTML = `
-                    <div class="p-3 bg-cyber-card flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-cyber-border cursor-pointer hover:bg-slate-900/60 transition" onclick="toggleDetalleParadas('${r.empresaKey}', '${r.idRuta}')">
+                    <div class="p-3 bg-cyber-card flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-cyber-border cursor-pointer hover:bg-slate-900/60 transition" onclick="toggleDetalleParadas('${escapeHtml(r.empresaKey)}', '${escapeHtml(r.idRuta)}')">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-cyber-cyan text-xs font-bold" id="icon_${idAcordeon}">▶</span>
-                            <h3 class="font-bold text-white text-sm">${r.nombreRuta}</h3>
-                            <span class="bg-cyber-purple/10 text-cyber-purple border border-cyber-purple/20 text-[10px] px-2 py-0.5 rounded font-mono font-bold">${r.empresaNombre}</span>
-                            <span class="text-[11px] text-slate-400 font-mono">📍 ${r.estadoMunicipio} • ${totalParadas} Paradas (${paradasConGps} GPS)</span>
+                            <span class="text-cyber-cyan text-xs font-bold" id="icon_${escapeHtml(idAcordeon)}">▶</span>
+                            <h3 class="font-bold text-white text-sm">${escapeHtml(r.nombreRuta)}</h3>
+                            <span class="bg-cyber-purple/10 text-cyber-purple border border-cyber-purple/20 text-[10px] px-2 py-0.5 rounded font-mono font-bold">${escapeHtml(r.empresaNombre)}</span>
+                            <span class="text-[11px] text-slate-400 font-mono">📍 ${escapeHtml(r.estadoMunicipio)} • ${totalParadas} Paradas (${paradasConGps} GPS)</span>
                         </div>
                         <div class="flex items-center gap-2" onclick="event.stopPropagation()">
                             ${usuarioSesion.nivel >= 3 ? `
-                            <button onclick="cargarRutaEnFormulario('${r.empresaKey}', '${r.idRuta}')" class="bg-cyber-cyan/20 hover:bg-cyber-cyan/40 text-cyber-cyan text-xs px-2.5 py-1 rounded font-bold transition">
+                            <button onclick="cargarRutaEnFormulario('${escapeHtml(r.empresaKey)}', '${escapeHtml(r.idRuta)}')" class="bg-cyber-cyan/20 hover:bg-cyber-cyan/40 text-cyber-cyan text-xs px-2.5 py-1 rounded font-bold transition">
                                 <i class="fas fa-pen me-1"></i>Editar
                             </button>
-                            <button onclick="eliminarRuta('${r.empresaKey}', '${r.idRuta}')" class="bg-rose-500/20 hover:bg-rose-500/40 text-rose-400 text-xs px-2.5 py-1 rounded font-bold transition">
+                            <button onclick="eliminarRuta('${escapeHtml(r.empresaKey)}', '${escapeHtml(r.idRuta)}')" class="bg-rose-500/20 hover:bg-rose-500/40 text-rose-400 text-xs px-2.5 py-1 rounded font-bold transition">
                                 <i class="fas fa-trash"></i>
                             </button>
                             ` : `
@@ -845,7 +848,7 @@
                         </div>
                     </div>
 
-                    <div id="${idAcordeon}" class="hidden overflow-x-auto transition-all">
+                    <div id="${escapeHtml(idAcordeon)}" class="hidden overflow-x-auto transition-all">
                         <table class="w-full text-left border-collapse text-xs">
                             <thead class="bg-slate-900/80 border-b border-cyber-border text-slate-400">
                                 <tr>
@@ -856,7 +859,7 @@
                                     <th class="p-2 text-center w-28">Acciones</th>
                                 </tr>
                             </thead>
-                            <tbody id="tbody_${idAcordeon}" class="divide-y divide-cyber-border/30 font-sans text-slate-300">
+                            <tbody id="tbody_${escapeHtml(idAcordeon)}" class="divide-y divide-cyber-border/30 font-sans text-slate-300">
                                 <tr><td colspan="5" class="p-3 text-center text-slate-500 italic">Haz clic para cargar detalle de paradas...</td></tr>
                             </tbody>
                         </table>
@@ -895,25 +898,25 @@
                             <tr class="hover:bg-slate-800/40 border-b border-cyber-border/40">
                                 <td class="p-2 font-mono font-bold" style="color: ${colorRuta};">#${p.numeroParada}</td>
                                 <td class="p-2">
-                                    <div class="font-semibold text-white">${p.referenciaOriginal}</div>
-                                    <div class="text-[10px] text-slate-400">${p.cruceVialEnriquecido || ''}</div>
+                                    <div class="font-semibold text-white">${escapeHtml(p.referenciaOriginal)}</div>
+                                    <div class="text-[10px] text-slate-400">${escapeHtml(p.cruceVialEnriquecido || '')}</div>
                                 </td>
-                                <td class="p-2 font-mono text-amber-400 text-[11px]">${horariosTxt}</td>
+                                <td class="p-2 font-mono text-amber-400 text-[11px]">${escapeHtml(horariosTxt)}</td>
                                 <td class="p-2 font-mono text-[11px]">
                                     ${coordsValidas 
-                                        ? `<span class="text-cyber-cyan">${p.coordenadasAbordaje}</span>` 
+                                        ? `<span class="text-cyber-cyan">${escapeHtml(p.coordenadasAbordaje)}</span>` 
                                         : `<span class="text-rose-400">Sin GPS</span>`}
                                 </td>
                                 <td class="p-2 text-center whitespace-nowrap space-x-1">
                                     ${coordsValidas ? `
-                                        <button onclick="centrarParadaEnMapa('${p.coordenadasAbordaje}', '${r.nombreRuta}', '${p.referenciaOriginal}', ${p.numeroParada}, '${colorRuta}')" title="Centrar en Mapa" class="bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/50 text-cyber-cyan px-2 py-1 rounded text-[10px] font-bold">
+                                        <button onclick="centrarParadaEnMapa('${escapeHtml(p.coordenadasAbordaje)}', '${escapeHtml(r.nombreRuta)}', '${escapeHtml(p.referenciaOriginal)}', ${p.numeroParada}, '${colorRuta}')" title="Centrar en Mapa" class="bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/50 text-cyber-cyan px-2 py-1 rounded text-[10px] font-bold">
                                             📍
                                         </button>` : ''}
                                     ${usuarioSesion.nivel >= 3 ? `
-                                    <button onclick="abrirModalEdicionParada('${r.empresaKey}', '${r.idRuta}', ${idx})" title="Editar parada" class="bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 px-2 py-1 rounded text-[10px]">
+                                    <button onclick="abrirModalEdicionParada('${escapeHtml(r.empresaKey)}', '${escapeHtml(r.idRuta)}', ${idx})" title="Editar parada" class="bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 px-2 py-1 rounded text-[10px]">
                                         ✏️
                                     </button>` : ''}
-                                    <button onclick="abrirModalAcuseDirecto('${r.nombreRuta}', '${r.empresaNombre}', '${horariosTxt}', '${p.referenciaOriginal}', '${p.coordenadasAbordaje}')" title="Acuse QR de Parada" class="bg-orange-600/20 hover:bg-orange-600 text-orange-400 hover:text-white px-2 py-1 rounded text-[10px]">
+                                    <button onclick="abrirModalAcuseDirecto('${escapeHtml(r.nombreRuta)}', '${escapeHtml(r.empresaNombre)}', '${escapeHtml(horariosTxt)}', '${escapeHtml(p.referenciaOriginal)}', '${escapeHtml(p.coordenadasAbordaje)}')" title="Acuse QR de Parada" class="bg-orange-600/20 hover:bg-orange-600 text-orange-400 hover:text-white px-2 py-1 rounded text-[10px]">
                                         <i class="fas fa-qrcode"></i>
                                     </button>
                                 </td>
@@ -980,14 +983,14 @@
                         const popupHtml = `
                             <div class="space-y-1.5 p-1" style="min-width: 220px;">
                                 <div class="flex items-center justify-between border-b border-slate-700/80 pb-1">
-                                    <span class="font-bold text-white uppercase text-[11px] truncate">${r.nombreRuta}</span>
+                                    <span class="font-bold text-white uppercase text-[11px] truncate">${escapeHtml(r.nombreRuta)}</span>
                                     <span class="px-2 py-0.5 rounded text-[10px] font-black font-mono text-white" style="background-color: ${colorRuta};">
                                         #${p.numeroParada}
                                     </span>
                                 </div>
-                                <div class="text-xs text-slate-200"><b>Parada:</b> ${p.referenciaOriginal}</div>
-                                ${p.cruceVialEnriquecido ? `<div class="text-[11px] text-slate-400"><b>Cruce:</b> ${p.cruceVialEnriquecido}</div>` : ''}
-                                <div class="text-[11px] text-amber-400 font-mono"><b>Horario:</b> ${hTxt}</div>
+                                <div class="text-xs text-slate-200"><b>Parada:</b> ${escapeHtml(p.referenciaOriginal)}</div>
+                                ${p.cruceVialEnriquecido ? `<div class="text-[11px] text-slate-400"><b>Cruce:</b> ${escapeHtml(p.cruceVialEnriquecido)}</div>` : ''}
+                                <div class="text-[11px] text-amber-400 font-mono"><b>Horario:</b> ${escapeHtml(hTxt)}</div>
                                 <div class="pt-1.5 border-t border-slate-700/60 flex justify-between items-center">
                                     <span class="text-[10px] font-mono text-slate-400">${lat.toFixed(4)}, ${lng.toFixed(4)}</span>
                                     <a href="https://www.google.com/maps/search/?api=1&query=${lat},${lng}" target="_blank" class="text-[11px] text-cyber-cyan font-bold hover:underline">
@@ -1050,11 +1053,11 @@
                         <div class="flex justify-between items-start">
                             <div class="flex items-center gap-2">
                                 <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0 shadow-sm" style="background-color: ${colorRuta};"></span>
-                                <span class="font-bold text-white">${r.nombreRuta}</span>
+                                <span class="font-bold text-white">${escapeHtml(r.nombreRuta)}</span>
                             </div>
-                            <span class="text-[10px] text-cyber-purple font-mono font-bold">${r.empresaNombre}</span>
+                            <span class="text-[10px] text-cyber-purple font-mono font-bold">${escapeHtml(r.empresaNombre)}</span>
                         </div>
-                        <div class="text-slate-400 text-[11px]">📍 ${r.paradas.length} paradas configuradas • ${r.estadoMunicipio}</div>
+                        <div class="text-slate-400 text-[11px]">📍 ${r.paradas.length} paradas configuradas • ${escapeHtml(r.estadoMunicipio)}</div>
                     `;
                     contenedorResultados.appendChild(card);
                 }
@@ -1076,15 +1079,12 @@
             }
 
             try {
-                let dataEmp = null;
-                let dataRutas = null;
-
                 const [snapEmpresas, snapRutas] = await Promise.all([
                     get(ref(db, "empresas")),
                     get(ref(db, "rutas"))
                 ]);
-                dataEmp = snapEmpresas.exists() ? snapEmpresas.val() : {};
-                dataRutas = snapRutas.exists() ? snapRutas.val() : {};
+                const dataEmp = snapEmpresas.exists() ? snapEmpresas.val() : {};
+                const dataRutas = snapRutas.exists() ? snapRutas.val() : {};
 
                 diccionarioEmpresas = {};
                 listaEmpresasNombres = [];
@@ -1130,8 +1130,8 @@
         }
 
         // -------------------------------------------------------------
-        // UNIFICADOR / SANEADOR EN CALIENTE DE LA BASE DE DATOS FIREBASE
-        // (Migra nodos con guiones a formato continuo y borra ramas duplicadas)
+        // UNIFICADOR / SANEADOR GLOBAL EN CALIENTE DE FIREBASE
+        // (Migra nodos viejos con guiones/espacios o subnodos anidados al ID continuo de M1)
         // -------------------------------------------------------------
         async function migrarYSanitizarClavesEmpresa() {
             if (usuarioSesion.nivel < 4) {
@@ -1139,10 +1139,12 @@
             }
 
             const confirmacion = confirm(
-                "⚠️ SANEADOR Y UNIFICADOR DE BASE DE DATOS (M6):\n\n" +
-                "Esta operación escaneará el nodo /rutas en Firebase.\n" +
-                "Si existen claves con guiones bajos (ej: 'katcon_planta_2'), transferirá sus datos y rutas a la clave continua canónica ('katconplanta2') y eliminará la rama anterior.\n\n" +
-                "¿Deseas iniciar la migración y purga de duplicados?"
+                "⚠️ UNIFICADOR GLOBAL DE RUTAS VIEJAS (M6):\n\n" +
+                "Esta operación escaneará todo el nodo /rutas en Firebase:\n" +
+                "• Detectará ramas viejas con guiones bajos, espacios o estructuras anidadas (ej: 'katcon_planta_2' o 'JU YOUNG').\n" +
+                "• Consolidará todas sus rutas bajo el ID continuo canónico de M1 ('katconplanta2', 'juyoung').\n" +
+                "• Eliminará las ramas duplicadas obsoletas.\n\n" +
+                "¿Deseas iniciar la unificación y limpieza?"
             );
 
             if (!confirmacion) return;
@@ -1154,62 +1156,105 @@
             }
 
             try {
-                const snapRutas = await get(ref(db, "rutas"));
+                const [snapEmp, snapRutas] = await Promise.all([
+                    get(ref(db, "empresas")),
+                    get(ref(db, "rutas"))
+                ]);
+
                 if (!snapRutas.exists()) {
                     alert("No hay rutas registradas en Firebase para migrar.");
                     return;
                 }
 
+                const dataEmp = snapEmp.val() || {};
+                const mapaM1 = {};
+                Object.entries(dataEmp).forEach(([kEmp, empVal]) => {
+                    const compId = sanitizarKey(kEmp);
+                    const nomCom = typeof empVal === 'object' ? (empVal.nombreComercial || empVal.nombre || kEmp) : empVal;
+                    const meta = { keyOficial: compId, nombreComercial: nomCom };
+                    mapaM1[compId] = meta;
+                    mapaM1[sanitizarKey(nomCom)] = meta;
+                });
+
                 const dataRutas = snapRutas.val();
-                let ramasMigradas = 0;
+                const destinoConsolidado = {};
+                const ramasViejasEliminar = new Set();
                 let rutasConsolidadas = 0;
 
-                for (const [keyOriginal, rutasDeEstaKey] of Object.entries(dataRutas)) {
-                    // Si contiene guión bajo, es candidata a migración
-                    if (keyOriginal.includes("_")) {
-                        const keyCanonica = sanitizarKey(keyOriginal);
-                        
-                        if (keyCanonica && keyCanonica !== keyOriginal) {
-                            // 1. Obtener lo que ya existe en la clave canónica (si existe)
-                            const snapDestino = await get(ref(db, `rutas/${keyCanonica}`));
-                            const dataDestinoActual = snapDestino.exists() ? snapDestino.val() : {};
+                Object.entries(dataRutas).forEach(([keyOriginal, nodoOriginal]) => {
+                    if (!nodoOriginal || typeof nodoOriginal !== 'object') return;
 
-                            // 2. Fusionar rutas evitando sobrescribir las que ya estén más actualizadas
-                            const rutasAFusionar = typeof rutasDeEstaKey === 'object' && rutasDeEstaKey !== null ? rutasDeEstaKey : {};
+                    // Caso A: Ruta suelta guardada en raíz de /rutas/{rutaId} con empresaId
+                    if (nodoOriginal.paradas || nodoOriginal.paradasAutorizadas || nodoOriginal.nombreRuta) {
+                        const hintEmp = nodoOriginal.empresaId || nodoOriginal.empresaKey || nodoOriginal.empresa || keyOriginal;
+                        const compHint = sanitizarKey(hintEmp);
+                        const meta = mapaM1[compHint] || { keyOficial: compHint, nombreComercial: hintEmp };
+                        const idRuta = nodoOriginal.idRuta || sanitizarKey(nodoOriginal.nombreRuta || keyOriginal);
 
-                            Object.entries(rutasAFusionar).forEach(([idRuta, objRuta]) => {
-                                // Asegurar que el objeto de ruta tenga la empresaKey canónica
-                                if (typeof objRuta === 'object' && objRuta !== null) {
-                                    objRuta.empresaKey = keyCanonica;
-                                }
-                                // Si no existía en el destino, se inyecta
-                                if (!dataDestinoActual[idRuta]) {
-                                    dataDestinoActual[idRuta] = objRuta;
-                                    rutasConsolidadas++;
-                                }
-                            });
-
-                            // 3. Escribir en el nodo canónico continuo
-                            await set(ref(db, `rutas/${keyCanonica}`), dataDestinoActual);
-
-                            // 4. Eliminar el nodo duplicado con guiones
-                            await remove(ref(db, `rutas/${keyOriginal}`));
-                            ramasMigradas++;
-                        }
+                        if (!destinoConsolidado[meta.keyOficial]) destinoConsolidado[meta.keyOficial] = {};
+                        destinoConsolidado[meta.keyOficial][idRuta] = {
+                            ...nodoOriginal,
+                            idRuta,
+                            empresaKey: meta.keyOficial,
+                            empresaDestino: meta.nombreComercial
+                        };
+                        ramasViejasEliminar.add(keyOriginal);
+                        rutasConsolidadas++;
+                        return;
                     }
+
+                    // Caso B: Rama por empresa (con guiones, espacios o anidada)
+                    const compKey = sanitizarKey(keyOriginal);
+                    const meta = mapaM1[compKey] || { keyOficial: compKey, nombreComercial: diccionarioEmpresas[compKey] || keyOriginal };
+                    const keyDestino = meta.keyOficial;
+
+                    const subPool = (nodoOriginal.rutas && typeof nodoOriginal.rutas === 'object' && !Array.isArray(nodoOriginal.rutas))
+                        ? nodoOriginal.rutas
+                        : nodoOriginal;
+
+                    if (!destinoConsolidado[keyDestino]) destinoConsolidado[keyDestino] = {};
+
+                    Object.entries(subPool).forEach(([idRuta, objRuta]) => {
+                        if (!objRuta || typeof objRuta !== 'object') return;
+                        destinoConsolidado[keyDestino][idRuta] = {
+                            ...objRuta,
+                            idRuta: objRuta.idRuta || idRuta,
+                            empresaKey: keyDestino,
+                            empresaDestino: meta.nombreComercial
+                        };
+                        rutasConsolidadas++;
+                    });
+
+                    if (keyOriginal !== keyDestino || (nodoOriginal.rutas && typeof nodoOriginal.rutas === 'object')) {
+                        ramasViejasEliminar.add(keyOriginal);
+                    }
+                });
+
+                const updatesBatch = {};
+                Object.entries(destinoConsolidado).forEach(([kDest, rutasObj]) => {
+                    updatesBatch[`rutas/${kDest}`] = rutasObj;
+                });
+
+                ramasViejasEliminar.forEach(kVieja => {
+                    if (!destinoConsolidado[kVieja]) {
+                        updatesBatch[`rutas/${kVieja}`] = null;
+                    }
+                });
+
+                if (Object.keys(updatesBatch).length > 0) {
+                    await update(ref(db), updatesBatch);
                 }
 
-                // Registrar auditoría en Módulo 7
                 await push(ref(db, "modulo_7_logs"), {
                     modulo: "M6_TRANSPORTE",
-                    evento: "UNIFICACION_CLAVES_RUTAS",
+                    evento: "UNIFICACION_GLOBAL_RUTAS",
                     ejecutadoPor: usuarioSesion.nombre,
                     uidEjecutor: usuarioSesion.uid,
-                    detalle: `Se unificaron ${ramasMigradas} ramas con guiones y se consolidaron ${rutasConsolidadas} rutas bajo el estándar continuo.`,
+                    detalle: `Se unificaron ${ramasViejasEliminar.size} ramas obsoletas y se consolidaron ${rutasConsolidadas} rutas bajo el estándar continuo.`,
                     timestamp: serverTimestamp()
                 });
 
-                alert(`🎉 ¡Migración completada!\nSe unificaron ${ramasMigradas} empresas duplicadas y se consolidaron ${rutasConsolidadas} rutas en Firebase.`);
+                alert(`🎉 ¡Unificación global completada!\n• Ramas viejas limpiadas: ${ramasViejasEliminar.size}\n• Rutas consolidadas bajo ID continuo: ${rutasConsolidadas}`);
                 await sincronizarInicialBajoDemanda(true);
 
             } catch (err) {
@@ -1218,7 +1263,7 @@
             } finally {
                 if (btn) {
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-compress-arrows-alt text-amber-400"></i> <span class="hidden sm:inline">Unificar BD</span>';
+                    btn.innerHTML = '<i class="fas fa-compress-arrows-alt text-amber-400"></i> <span class="hidden sm:inline">Unificar Rutas BD</span>';
                 }
             }
         }
@@ -1249,7 +1294,12 @@
                 if (!tienePermisoEmpresa(keyLimpia)) return;
 
                 if (typeof rutasEmpresa === 'object' && rutasEmpresa) {
-                    Object.entries(rutasEmpresa).forEach(([idRuta, r]) => {
+                    const subPool = (rutasEmpresa.rutas && typeof rutasEmpresa.rutas === 'object' && !Array.isArray(rutasEmpresa.rutas))
+                        ? rutasEmpresa.rutas
+                        : rutasEmpresa;
+
+                    Object.entries(subPool).forEach(([idRuta, r]) => {
+                        if (!r || typeof r !== 'object') return;
                         let nombreEmpresa = diccionarioEmpresas[keyLimpia] || diccionarioEmpresas[sanitizarKey(r.empresaDestino)] || r.empresaDestino || "";
                         if (esIdTecnico(nombreEmpresa)) {
                             nombreEmpresa = keyLimpia.toUpperCase();
@@ -1301,9 +1351,9 @@
             if (selectFiltro) selectFiltro.innerHTML = '<option value="TODAS">-- Todas las Empresas Autorizadas --</option>';
 
             listaEmpresasNombres.forEach(nombre => {
-                if (selectExplorador) selectExplorador.innerHTML += `<option value="${nombre}">${nombre}</option>`;
-                if (selectForm) selectForm.innerHTML += `<option value="${nombre}">${nombre}</option>`;
-                if (selectFiltro) selectFiltro.innerHTML += `<option value="${nombre}">${nombre}</option>`;
+                if (selectExplorador) selectExplorador.innerHTML += `<option value="${escapeHtml(nombre)}">${escapeHtml(nombre)}</option>`;
+                if (selectForm) selectForm.innerHTML += `<option value="${escapeHtml(nombre)}">${escapeHtml(nombre)}</option>`;
+                if (selectFiltro) selectFiltro.innerHTML += `<option value="${escapeHtml(nombre)}">${escapeHtml(nombre)}</option>`;
             });
         }
 
@@ -1361,8 +1411,8 @@
 
             m.bindPopup(`
                 <div style="font-size:12px; padding:2px;">
-                    <strong style="color:${colorHex}; text-transform:uppercase;">${rutaNom}</strong><br>
-                    <b>Parada #${numParada}:</b> ${paradaNom}<br>
+                    <strong style="color:${colorHex}; text-transform:uppercase;">${escapeHtml(rutaNom)}</strong><br>
+                    <b>Parada #${numParada}:</b> ${escapeHtml(paradaNom)}<br>
                     <span style="font-family:monospace; color:#38bdf8;">${lat.toFixed(6)}, ${lng.toFixed(6)}</span>
                 </div>
             `).openPopup();
@@ -1465,7 +1515,7 @@
                         icon: crearIconoLagrimaGPS(m.numeroParada, m.color)
                     }).addTo(markersLayerGroup);
 
-                    mk.bindPopup(`<b>${m.ruta}</b><br>${m.parada}<br>Distancia: ${m.dist.toFixed(2)} km`);
+                    mk.bindPopup(`<b>${escapeHtml(m.ruta)}</b><br>${escapeHtml(m.parada)}<br>Distancia: ${m.dist.toFixed(2)} km`);
 
                     L.polyline([[latCand, lngCand], [m.lat, m.lng]], { 
                         color: m.score >= 80 ? '#059669' : '#d97706', 
@@ -1478,12 +1528,12 @@
                         item.className = "bg-cyber-bg p-2.5 rounded-lg border border-cyber-border text-xs";
                         item.innerHTML = `
                             <div class="flex justify-between font-bold">
-                                <span class="text-white">${m.ruta}</span>
+                                <span class="text-white">${escapeHtml(m.ruta)}</span>
                                 <span class="text-emerald-400 font-mono">${m.score}%</span>
                             </div>
-                            <div class="text-slate-300">${m.parada}</div>
-                            <div class="text-[11px] text-slate-400">📏 ${m.dist.toFixed(2)} km • ⏱️ ${m.horario}</div>
-                            <button onclick="abrirModalAcuseDirecto('${m.ruta}', '${m.empresa}', '${m.horario}', '${m.parada}', '${m.coords}')" class="mt-1 bg-orange-600/20 hover:bg-orange-600 text-orange-400 hover:text-white px-2 py-0.5 rounded text-[10px] font-bold transition">
+                            <div class="text-slate-300">${escapeHtml(m.parada)}</div>
+                            <div class="text-[11px] text-slate-400">📏 ${m.dist.toFixed(2)} km • ⏱️ ${escapeHtml(m.horario)}</div>
+                            <button onclick="abrirModalAcuseDirecto('${escapeHtml(m.ruta)}', '${escapeHtml(m.empresa)}', '${escapeHtml(m.horario)}', '${escapeHtml(m.parada)}', '${escapeHtml(m.coords)}')" class="mt-1 bg-orange-600/20 hover:bg-orange-600 text-orange-400 hover:text-white px-2 py-0.5 rounded text-[10px] font-bold transition">
                                 <i class="fas fa-qrcode me-1"></i>Acuse QR
                             </button>
                         `;
@@ -1513,11 +1563,11 @@
                     <span class="font-mono text-[10px] text-cyber-purple font-bold">Parada #${index}</span>
                     <button type="button" onclick="removerFilaParadaFormulario(this)" class="text-rose-400 hover:text-rose-300 text-xs font-bold">&times;</button>
                 </div>
-                <input type="text" value="${nombre}" placeholder="Referencia / Nombre Parada" class="p-nombre w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white text-xs">
-                <input type="text" value="${cruce}" placeholder="Cruce vial" class="p-cruce w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-300 text-[11px]">
+                <input type="text" value="${escapeHtml(nombre)}" placeholder="Referencia / Nombre Parada" class="p-nombre w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white text-xs">
+                <input type="text" value="${escapeHtml(cruce)}" placeholder="Cruce vial" class="p-cruce w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-300 text-[11px]">
                 <div class="grid grid-cols-2 gap-1.5">
-                    <input type="text" value="${horario}" placeholder="06:30 AM / 06:30 PM" class="p-horario bg-slate-900 border border-slate-700 rounded px-2 py-1 text-amber-400 text-xs font-mono">
-                    <input type="text" value="${coords}" placeholder="Lat, Lng" class="p-coords bg-slate-900 border border-slate-700 rounded px-2 py-1 text-cyber-cyan text-xs font-mono">
+                    <input type="text" value="${escapeHtml(horario)}" placeholder="06:30 AM / 06:30 PM" class="p-horario bg-slate-900 border border-slate-700 rounded px-2 py-1 text-amber-400 text-xs font-mono">
+                    <input type="text" value="${escapeHtml(coords)}" placeholder="Lat, Lng" class="p-coords bg-slate-900 border border-slate-700 rounded px-2 py-1 text-cyber-cyan text-xs font-mono">
                 </div>
             `;
             contenedor.appendChild(div);
@@ -1546,7 +1596,9 @@
             }
 
             const nombreRuta = document.getElementById("nombreRuta").value.trim();
-            const targetId = idRuta || sanitizarKey(nombreRuta);
+            const targetId = idRuta || nombreRuta.toLowerCase().trim()
+                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
 
             const paradasNuevas = [];
             document.querySelectorAll("#contenedorParadasDinamicasForm .fila-parada-item").forEach((fila, idx) => {
@@ -1592,7 +1644,6 @@
 
                 await set(ref(db, `rutas/${empresaKey}/${targetId}`), rutaData);
 
-                // Auditoría en M7
                 await push(ref(db, "modulo_7_logs"), {
                     modulo: "M6_TRANSPORTE",
                     evento: "GUARDADO_RUTA",
@@ -1607,46 +1658,6 @@
                 alert("✅ Ruta guardada exitosamente en Firebase.");
             } catch (err) {
                 alert("Error: " + err.message);
-            }
-        }
-
-        async function guardarSincronizacionActiva() {
-            if (usuarioSesion.nivel < 3) {
-                return alert("No tienes permisos para sincronizar rutas.");
-            }
-
-            const sel = document.getElementById("selectEmpresaExplorador");
-            const empresaNombre = sel ? sel.value : "";
-            if (!empresaNombre) return alert("⚠️ Selecciona una empresa en el explorador para sincronizar.");
-
-            const empresaKey = sanitizarKey(empresaNombre);
-            if (!tienePermisoEmpresa(empresaKey)) {
-                return alert("No tienes autorización para gestionar rutas de esta empresa.");
-            }
-
-            const rutasEmpresa = cacheTodasLasRutas.filter(r => r.empresaKey === empresaKey);
-            if (rutasEmpresa.length === 0) return alert("No hay rutas cargadas en memoria para " + empresaNombre + ".");
-
-            try {
-                for (const r of rutasEmpresa) {
-                    await set(ref(db, `rutas/${empresaKey}/${r.idRuta}`), {
-                        idRuta: r.idRuta,
-                        nombreRuta: r.nombreRuta,
-                        empresaDestino: r.empresaNombre,
-                        empresaKey: empresaKey,
-                        estadoMunicipio: r.estadoMunicipio,
-                        distanciaTotalKm: r.distanciaTotalKm || "0.0",
-                        tiempoEstimadoMin: r.tiempoEstimadoMin || 0,
-                        paradas: r.paradas,
-                        trazadoVial: r.trazadoVial || null,
-                        actualizadoPor: usuarioSesion.nombre,
-                        fechaActualizacion: new Date().toISOString()
-                    });
-                }
-                await sincronizarInicialBajoDemanda(true);
-                alert(`✅ ${rutasEmpresa.length} rutas de "${empresaNombre}" aseguradas en Firebase.`);
-            } catch (e) {
-                alert("Error al sincronizar: " + e.message);
             }
         }
 
@@ -1701,7 +1712,6 @@
                 try {
                     await remove(ref(db, `rutas/${empresaKey}/${idRuta}`));
 
-                    // Auditoría M7
                     await push(ref(db, "modulo_7_logs"), {
                         modulo: "M6_TRANSPORTE",
                         evento: "ELIMINACION_RUTA",
@@ -1732,7 +1742,6 @@
                 try {
                     await remove(ref(db, `rutas/${empKey}`));
 
-                    // Auditoría M7
                     await push(ref(db, "modulo_7_logs"), {
                         modulo: "M6_TRANSPORTE",
                         evento: "PURGA_RUTAS_EMPRESA",
@@ -1844,7 +1853,6 @@
         window.agregarFilaParadaFormulario = agregarFilaParadaFormulario;
         window.removerFilaParadaFormulario = removerFilaParadaFormulario;
         window.guardarRutaCompletaForm = guardarRutaCompletaForm;
-        window.guardarSincronizacionActiva = guardarSincronizacionActiva;
         window.cargarRutaEnFormulario = cargarRutaEnFormulario;
         window.cancelarEdicion = cancelarEdicion;
         window.eliminarRuta = eliminarRuta;
