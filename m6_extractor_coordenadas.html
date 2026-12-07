@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Extractor Maestro de Coordenadas & Geocatálogo - M6 Pro</title>
+    <title>Extractor Maestro de Coordenadas & Fabricador KML/KMZ - M6 Pro</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -72,10 +72,10 @@
         <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-cyber-border pb-5">
             <div>
                 <h1 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                    <span class="text-cyber-cyan">🛰️</span> Extractor Maestro & Geocatálogo Industrial
-                    <span class="text-xs bg-cyber-cyan/20 text-cyber-cyan px-2 py-0.5 rounded border border-cyber-cyan/40 font-mono">v15.1 Canonical-Sync</span>
+                    <span class="text-cyber-cyan">🛰️</span> Extractor Maestro & Fabricador KML/KMZ IA
+                    <span class="text-xs bg-cyber-cyan/20 text-cyber-cyan px-2 py-0.5 rounded border border-cyber-cyan/40 font-mono">v16.1 KML-Master</span>
                 </h1>
-                <p class="text-xs text-slate-400 mt-1">Cosecha territorial DENUE/INEGI de alto volumen sin saturación, procesador KML/KMZ de rutas e inyector canónico.</p>
+                <p class="text-xs text-slate-400 mt-1">Cosecha territorial DENUE/INEGI, importador KML/KMZ y fabricante inteligente CSV → KML/KMZ con Gemini.</p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
                 <a href="m6_motor_transporte.html" class="bg-cyber-card hover:bg-slate-800 text-slate-300 border border-cyber-border font-mono text-xs px-3.5 py-2 rounded-xl transition-all">
@@ -91,20 +91,23 @@
         </header>
 
         <!-- SELECTOR DE MODO DE OPERACIÓN -->
-        <div class="bg-cyber-card border border-cyber-border rounded-xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="bg-cyber-card border border-cyber-border rounded-xl p-3 flex flex-col lg:flex-row items-center justify-between gap-3">
             <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Modo de Operación:</span>
-                <div class="flex bg-cyber-bg p-1 rounded-lg border border-slate-800">
+                <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Modo:</span>
+                <div class="flex flex-wrap bg-cyber-bg p-1 rounded-lg border border-slate-800 gap-1">
                     <button id="btnModoGeocatalogo" onclick="seleccionarModoOperacion('GEOCATALOGO')" class="px-3 py-1.5 text-xs font-bold rounded-md transition bg-cyber-cyan text-slate-950 shadow">
-                        1. Geocatálogo Territorial (DENUE / CSV)
+                        1. Geocatálogo DENUE (CSV)
                     </button>
                     <button id="btnModoRuta" onclick="seleccionarModoOperacion('RUTA')" class="px-3 py-1.5 text-xs font-bold rounded-md transition text-slate-400 hover:text-white">
-                        2. Ruta Empresarial Directa (KML / KMZ)
+                        2. Cargar KML / KMZ Directo
+                    </button>
+                    <button id="btnModoFabricadorKml" onclick="seleccionarModoOperacion('FABRICADOR_KML')" class="px-3 py-1.5 text-xs font-bold rounded-md transition text-slate-400 hover:text-white">
+                        3. Fabricar KML/KMZ desde CSV (Gemini IA)
                     </button>
                 </div>
             </div>
             <div class="text-xs font-mono">
-                <span class="text-slate-400">Ruta Firebase: </span>
+                <span class="text-slate-400">Destino Firebase: </span>
                 <span id="lblDestinoFirebase" class="text-cyber-cyan font-bold">/geocodigos_maestros/{estado}/{municipio}/</span>
             </div>
         </div>
@@ -128,7 +131,6 @@
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-300 mb-1">Entidad Federativa</label>
                             <select id="selectEstadoCatalogo" onchange="cambiarEstadoActivo(this.value)" class="w-full bg-cyber-bg border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyber-cyan font-mono">
-                                <!-- Llenado dinámico -->
                             </select>
                         </div>
                         <div>
@@ -157,7 +159,6 @@
                         </div>
                         <input type="text" id="filtroBuscadorMunicipios" oninput="filtrarChecksMunicipios(this.value)" placeholder="Filtrar municipios (ej. Zapopan, Monterrey)..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white focus:outline-none">
                         <div id="contenedorChecksMunicipios" class="max-h-36 overflow-y-auto custom-scrollbar space-y-1 pr-1 text-xs">
-                            <!-- Inyección de checkboxes -->
                         </div>
                         <div class="text-[10px] text-slate-400 font-mono text-right" id="contadorMunicipiosElegidos">0 seleccionados</div>
                     </div>
@@ -244,10 +245,82 @@
                     </button>
                 </div>
 
-                <!-- EXPORTACIÓN KML -->
+                <!-- VISTA MODO 3: FABRICADOR CSV → KML / KMZ CON GEMINI IA -->
+                <div id="seccionModoFabricadorKml" class="space-y-3.5 hidden">
+                    <div class="flex justify-between items-center border-b border-cyber-border pb-2">
+                        <h2 class="text-xs font-bold text-cyber-purple uppercase tracking-wider flex items-center gap-2">
+                            <span>✨</span> Fabricador CSV → KML / KMZ (Formato Maestro)
+                        </h2>
+                        <span class="text-[10px] bg-cyber-purple/20 text-cyber-purple border border-cyber-purple/30 px-2 py-0.5 rounded font-mono">gemini-2.5-flash</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Empresa Destino</label>
+                            <select id="selectEmpresaFabricador" class="w-full bg-cyber-bg border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyber-purple font-semibold">
+                                <option value="">-- Selecciona Empresa --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Entidad / Estado Base</label>
+                            <input type="text" id="inputEstadoFabricador" value="Nuevo León" placeholder="Ej: Nuevo León, Jalisco" class="w-full bg-cyber-bg border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyber-purple">
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[11px] font-semibold text-slate-300">Gemini API Key</label>
+                            <button type="button" onclick="guardarApiKeyFabricador()" class="text-[10px] text-cyber-cyan hover:underline font-mono">💾 Guardar Llave</button>
+                        </div>
+                        <input type="password" id="inputApiKeyFabricador" placeholder="AIzaSy..." class="w-full bg-cyber-bg border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-cyber-purple">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[11px] font-semibold text-slate-300">1. Sube archivo CSV o pega tabla de rutas y horarios</label>
+                            <button type="button" onclick="cargarPlantillaEjemploCsv()" class="text-[10px] text-cyber-amber hover:underline font-mono">📋 Ver ejemplo CSV multi-turno</button>
+                        </div>
+                        <input type="file" id="fileCsvFabricador" accept=".csv,.txt" onchange="leerArchivoCsvParaFabricador(this.files[0])" class="w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-cyber-purple file:text-white hover:file:bg-purple-500 cursor-pointer mb-2">
+                        <textarea id="txtContenidoCsvFabricador" rows="4" placeholder="Pega aquí tus filas CSV (Ruta, Parada, Municipio, Horarios por turno, Latitud, Longitud)..." class="w-full bg-cyber-bg border border-slate-700 rounded-lg p-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyber-purple resize-none"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-cyber-bg p-2.5 rounded-lg border border-slate-800 text-[11px]">
+                        <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+                            <input type="checkbox" id="chkGeocodificarFaltantesCsv" checked class="rounded border-slate-700 text-cyber-purple bg-slate-900">
+                            <span>Geocodificar paradas sin GPS</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+                            <input type="checkbox" id="chkTrazarAsfaltoFabricador" class="rounded border-slate-700 text-cyber-purple bg-slate-900">
+                            <span>Incluir trazo vial OSRM</span>
+                        </label>
+                    </div>
+
+                    <button type="button" id="btnFabricarKmlConGemini" onclick="ejecutarFabricacionKmlConGemini()" class="w-full bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white font-bold py-2.5 px-4 rounded-lg text-xs transition shadow-lg flex items-center justify-center gap-2">
+                        <span>🧠</span> Procesar CSV con Gemini y Construir KML/KMZ
+                    </button>
+
+                    <div id="lblProgresoFabricador" class="hidden text-[11px] font-mono text-cyber-cyan bg-slate-900/90 border border-cyber-cyan/30 rounded-lg px-3 py-2 text-center"></div>
+
+                    <!-- BOTONES DE DESCARGA E INYECCIÓN DIRECTA -->
+                    <div id="boxAccionesSalidaFabricador" class="hidden space-y-2 pt-2 border-t border-slate-800">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="descargarArchivoFabricado('KML')" class="bg-slate-800 hover:bg-slate-700 text-cyber-cyan border border-cyber-cyan/40 font-bold py-2 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1.5">
+                                <span>📄</span> Descargar .KML
+                            </button>
+                            <button type="button" onclick="descargarArchivoFabricado('KMZ')" class="bg-slate-800 hover:bg-slate-700 text-cyber-amber border border-cyber-amber/40 font-bold py-2 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1.5">
+                                <span>📦</span> Descargar .KMZ
+                            </button>
+                        </div>
+                        <button type="button" onclick="inyectarRutaEmpresarialFirebase()" class="w-full bg-cyber-emerald hover:bg-emerald-400 text-slate-950 font-bold py-2.5 px-4 rounded-lg text-xs transition shadow-lg flex items-center justify-center gap-2">
+                            <span>🚀</span> Inyectar Directo a M6 Transporte (Firebase)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- EXPORTACIÓN KML RÁPIDA -->
                 <div class="pt-3 border-t border-cyber-border">
                     <button onclick="exportarCoordenadasAKml()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-bold py-2 px-3 rounded-lg text-[11px] transition flex items-center justify-center gap-1.5">
-                        <span>📥</span> Exportar Vista Previa a .KML
+                        <span>📥</span> Exportar Vista Previa Actual a .KML
                     </button>
                 </div>
 
@@ -312,7 +385,7 @@
 
     </div>
 
-    <!-- SCRIPT PRINCIPAL CON WEB WORKER EN LÍNEA & REST API PIPELINE -->
+    <!-- SCRIPT PRINCIPAL CON WEB WORKER EN LÍNEA, GEMINI KML BUILDER & REST API PIPELINE -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getDatabase, ref, get, set, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
@@ -376,6 +449,7 @@
         let vistaPreviaPuntos = [];
         let rutasMultiFolderCargadas = [];
         let trazadoVialRuta = null;
+        let kmlFabricadoGenerado = "";
 
         // Variables de Streaming Worker & Inyección
         let workerInstance = null;
@@ -404,9 +478,17 @@
         window.centrarCoordenadaEnMapa = centrarCoordenadaEnMapa;
         window.filtrarTablaResultados = filtrarTablaResultados;
 
+        // Exportar funciones del Fabricador CSV -> KML/KMZ con Gemini
+        window.guardarApiKeyFabricador = guardarApiKeyFabricador;
+        window.cargarPlantillaEjemploCsv = cargarPlantillaEjemploCsv;
+        window.leerArchivoCsvParaFabricador = leerArchivoCsvParaFabricador;
+        window.ejecutarFabricacionKmlConGemini = ejecutarFabricacionKmlConGemini;
+        window.descargarArchivoFabricado = descargarArchivoFabricado;
+
         document.addEventListener("DOMContentLoaded", async () => {
             inicializarMapaLeaflet();
             poblarSelectEstados();
+            cargarApiKeyGuardadaFabricador();
             await cargarEmpresasDesdeFirebase();
             configurarDragAndDrop();
         });
@@ -418,6 +500,15 @@
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
+        }
+
+        function escapeXml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&apos;');
         }
 
         function inicializarMapaLeaflet() {
@@ -437,6 +528,20 @@
                 if (ent.key === "nuevo_leon") opt.selected = true;
                 select.appendChild(opt);
             });
+        }
+
+        function cargarApiKeyGuardadaFabricador() {
+            const key = localStorage.getItem("GEMINI_API_KEY_VACANTES") || localStorage.getItem("GEMINI_API_KEY_M6") || "";
+            const inp = document.getElementById("inputApiKeyFabricador");
+            if (inp && key) inp.value = key;
+        }
+
+        function guardarApiKeyFabricador() {
+            const val = document.getElementById("inputApiKeyFabricador").value.trim();
+            if (!val) return alert("Pega una API Key válida de Gemini.");
+            localStorage.setItem("GEMINI_API_KEY_VACANTES", val);
+            localStorage.setItem("GEMINI_API_KEY_M6", val);
+            alert("✅ API Key de Gemini guardada localmente.");
         }
 
         // Sanitizador canónico continuo sin guiones bajos
@@ -459,11 +564,13 @@
 
         async function cargarEmpresasDesdeFirebase() {
             const select = document.getElementById("selectEmpresaRuta");
+            const selectFab = document.getElementById("selectEmpresaFabricador");
             try {
                 const snap = await get(ref(db, "empresas"));
                 const data = snap.val() || {};
                 mapaEmpresasCanonico = {};
                 select.innerHTML = '<option value="">-- Selecciona Empresa Cliente --</option>';
+                if (selectFab) selectFab.innerHTML = '<option value="">-- Selecciona Empresa Cliente --</option>';
 
                 const lista = [];
                 Object.entries(data).forEach(([k, v]) => {
@@ -482,10 +589,13 @@
                 });
 
                 lista.sort((a, b) => a.nombreComercial.localeCompare(b.nombreComercial)).forEach(item => {
-                    select.innerHTML += `<option value="${escapeHtml(item.nombreComercial)}">${escapeHtml(item.nombreComercial)}</option>`;
+                    const optHtml = `<option value="${escapeHtml(item.nombreComercial)}">${escapeHtml(item.nombreComercial)}</option>`;
+                    select.innerHTML += optHtml;
+                    if (selectFab) selectFab.innerHTML += optHtml;
                 });
             } catch (e) {
                 select.innerHTML = '<option value="General">General</option>';
+                if (selectFab) selectFab.innerHTML = '<option value="General">General</option>';
             }
         }
 
@@ -493,24 +603,37 @@
             modoOperacionActual = modo;
             const btnGeo = document.getElementById("btnModoGeocatalogo");
             const btnRut = document.getElementById("btnModoRuta");
+            const btnFab = document.getElementById("btnModoFabricadorKml");
+
             const secGeo = document.getElementById("seccionModoGeocatalogo");
             const secRut = document.getElementById("seccionModoRuta");
+            const secFab = document.getElementById("seccionModoFabricadorKml");
             const lblDestino = document.getElementById("lblDestinoFirebase");
+
+            const tabInactivo = "px-3 py-1.5 text-xs font-bold rounded-md transition text-slate-400 hover:text-white";
+            btnGeo.className = tabInactivo;
+            btnRut.className = tabInactivo;
+            btnFab.className = tabInactivo;
+
+            secGeo.classList.add("hidden");
+            secRut.classList.add("hidden");
+            secFab.classList.add("hidden");
 
             if (modo === 'GEOCATALOGO') {
                 btnGeo.className = "px-3 py-1.5 text-xs font-bold rounded-md transition bg-cyber-cyan text-slate-950 shadow";
-                btnRut.className = "px-3 py-1.5 text-xs font-bold rounded-md transition text-slate-400 hover:text-white";
                 secGeo.classList.remove("hidden");
-                secRut.classList.add("hidden");
                 lblDestino.innerText = `/geocodigos_maestros/${estadoActualKey}/{municipio}/`;
                 lblDestino.className = "text-cyber-cyan font-bold";
-            } else {
+            } else if (modo === 'RUTA') {
                 btnRut.className = "px-3 py-1.5 text-xs font-bold rounded-md transition bg-cyber-emerald text-slate-950 shadow";
-                btnGeo.className = "px-3 py-1.5 text-xs font-bold rounded-md transition text-slate-400 hover:text-white";
                 secRut.classList.remove("hidden");
-                secGeo.classList.add("hidden");
                 lblDestino.innerText = `/rutas/{empresaKeyContinuo}/{idRuta}`;
                 lblDestino.className = "text-cyber-emerald font-bold";
+            } else {
+                btnFab.className = "px-3 py-1.5 text-xs font-bold rounded-md transition bg-cyber-purple text-white shadow";
+                secFab.classList.remove("hidden");
+                lblDestino.innerText = `Generador KML/KMZ Maestro + /rutas/{empresaKeyContinuo}/`;
+                lblDestino.className = "text-cyber-purple font-bold";
             }
         }
 
@@ -520,6 +643,406 @@
             const ent = ENTIDADES_FEDERATIVAS.find(e => e.key === val);
             if (ent && mapaObj) mapaObj.flyTo([ent.lat, ent.lng], 10);
             document.getElementById("lblDestinoFirebase").innerText = `/geocodigos_maestros/${val}/{municipio}/`;
+        }
+
+        // =========================================================================
+        // PARSER DE HORARIOS MAESTRO (SOPORTA KATCON, SERVILAMINA, TECONNEX Y CIVIL)
+        // =========================================================================
+        function parsearHorariosDesdeTexto(descTexto) {
+            if (!descTexto) return [];
+            const limpio = String(descTexto).replace(/^Horarios\s*-\s*/i, '').trim();
+            if (!limpio) return [];
+
+            // Caso 1: Formato maestro separado por '|' -> "Día: 06:10 | Tarde: 14:10 | Tarde 12h: 18:10"
+            // o "06:30: 04:20 | 14:30: 12:20"
+            if (limpio.includes('|')) {
+                return limpio.split('|').map((bloque, idx) => {
+                    const seg = bloque.trim();
+                    if (!seg) return null;
+                    const idxColon = seg.lastIndexOf(':');
+                    // Detectar si hay etiqueta antes de la hora HH:MM (ej. "06:30: 04:20" o "Tarde 12h: 18:10")
+                    const matchEtiquetaHora = seg.match(/^(.+?):\s*(\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?)$/);
+                    if (matchEtiquetaHora) {
+                        const etiqueta = matchEtiquetaHora[1].trim();
+                        const horaPaso = matchEtiquetaHora[2].trim();
+                        return {
+                            etiquetaTurno: etiqueta,
+                            formatoCivil: `${etiqueta}: ${horaPaso}`,
+                            formatoMilitar: horaPaso.replace(/\s*[AaPp][Mm]/i, '').trim()
+                        };
+                    }
+                    return {
+                        etiquetaTurno: `Turno ${idx + 1}`,
+                        formatoCivil: seg,
+                        formatoMilitar: seg.replace(/\s*[AaPp][Mm]/i, '').trim()
+                    };
+                }).filter(Boolean);
+            }
+
+            // Caso 2: Único bloque con etiqueta -> "07:00: 05:45" o "Día: 06:00"
+            const matchUnico = limpio.match(/^(.+?):\s*(\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?)$/);
+            if (matchUnico) {
+                const etiqueta = matchUnico[1].trim();
+                const horaPaso = matchUnico[2].trim();
+                return [{
+                    etiquetaTurno: etiqueta,
+                    formatoCivil: `${etiqueta}: ${horaPaso}`,
+                    formatoMilitar: horaPaso.replace(/\s*[AaPp][Mm]/i, '').trim()
+                }];
+            }
+
+            // Caso 3: Horas sueltas en texto
+            const listaHorarios = [];
+            const regexTurnos = /(T\d+|Día|Noche|Tarde(?:\s*12h)?|Turno\s*\d+)?\s*[:=-]?\s*(\b\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?\b)/gi;
+            let match;
+            while ((match = regexTurnos.exec(limpio)) !== null) {
+                const etiqueta = match[1] ? match[1].trim() : `Turno ${listaHorarios.length + 1}`;
+                const hora = match[2].trim();
+                listaHorarios.push({
+                    etiquetaTurno: etiqueta,
+                    formatoCivil: match[1] ? `${etiqueta}: ${hora}` : hora,
+                    formatoMilitar: hora.replace(/\s*[AaPp][Mm]/i, '').trim()
+                });
+            }
+            return listaHorarios;
+        }
+
+        // =========================================================================
+        // MODO 3: FABRICADOR CSV → KML / KMZ CON GEMINI IA (CLONADOR MAESTRO)
+        // =========================================================================
+        function cargarPlantillaEjemploCsv() {
+            const ejemplo = `Ruta,Parada,Municipio,Día,Tarde,Tarde 12h,Noche,Latitud,Longitud
+Cantoral - Apodaca,COL. CANTORAL. AVE. LUCCA Y CUCO SANCHEZ (OXXO),Pesquería,05:50,13:50,17:45,21:20,25.752871,-100.100495
+Cantoral - Apodaca,AVE. ROMA Y PIANORO (OXXO ROTONDA),Pesquería,05:56,13:56,17:51,21:26,25.753156,-100.109558
+Cantoral - Apodaca,CENTRO APODACA FIRST CASH,Apodaca,06:28,14:28,18:30,21:58,25.776709,-100.186575
+Cantoral - Apodaca,LLEGADA A PLANTA,Apodaca,06:50,14:50,18:45,22:20,25.766787,-100.213039`;
+            document.getElementById("txtContenidoCsvFabricador").value = ejemplo;
+        }
+
+        async function leerArchivoCsvParaFabricador(file) {
+            if (!file) return;
+            try {
+                const texto = await file.text();
+                document.getElementById("txtContenidoCsvFabricador").value = texto;
+            } catch (err) {
+                alert("No se pudo leer el archivo CSV: " + err.message);
+            }
+        }
+
+        async function geocodificarParadaCsv(parada, municipio, estado) {
+            const estadoKey = sanitizarKey(estado || "nuevo_leon");
+            const refKey = (parada.referenciaOriginal || "punto").toLowerCase().trim()
+                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^a-z0-9]/g, "");
+            const munKey = sanitizarKey(municipio || "general");
+            const claveCat = `${refKey}_${munKey}`;
+
+            try {
+                const snapCat = await get(ref(db, `geocodigos_maestros/${estadoKey}/${claveCat}`));
+                if (snapCat.exists() && snapCat.val().coordenadas) {
+                    const [lat, lng] = snapCat.val().coordenadas.split(",").map(Number);
+                    if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+                }
+            } catch (e) {}
+
+            const q = `${parada.referenciaOriginal}${parada.cruce ? ' y ' + parada.cruce : ''}, ${municipio}, ${estado}, Mexico`;
+            try {
+                const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=mx&limit=1&q=${encodeURIComponent(q)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.length > 0) {
+                        return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+                    }
+                }
+            } catch (e) {}
+
+            return null;
+        }
+
+        async function obtenerTrazoAsfaltoOSRM(coordenadasLatLng) {
+            if (!coordenadasLatLng || coordenadasLatLng.length < 2) return null;
+            const coordsStr = coordenadasLatLng.map(pt => `${pt[1].toFixed(6)},${pt[0].toFixed(6)}`).join(';');
+            try {
+                const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${coordsStr}?overview=full&geometries=geojson`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
+                        return data.routes[0].geometry.coordinates.map(c => [parseFloat(c[1].toFixed(6)), parseFloat(c[0].toFixed(6))]);
+                    }
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        // CLONADOR EXACTO DEL FORMATO KML MAESTRO (KATCON / SERVILAMINA / TECONNEX)
+        function construirXmlKmlDesdeRutas(empresaNombre, rutasList) {
+            const empresaUpper = String(empresaNombre || "EMPRESA").toUpperCase();
+            let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
+            xml += `<kml xmlns="http://www.opengis.net/kml/2.2">\n`;
+            xml += `  <Document>\n`;
+            xml += `    <name>Rutas ${escapeXml(empresaUpper)} Maestro</name>\n`;
+            xml += `    <description>Catálogo unificado de rutas y paradas georreferenciadas para ${escapeXml(empresaUpper)}</description>\n`;
+
+            rutasList.forEach((ruta, rIdx) => {
+                const nombreLimpioRuta = String(ruta.nombreRuta || `Ruta ${rIdx + 1}`).replace(/^Ruta:\s*/i, '').trim();
+                xml += `\n    <!-- RUTA ${rIdx + 1}: ${escapeXml(nombreLimpioRuta)} -->\n`;
+                xml += `    <Folder>\n`;
+                xml += `      <name>Ruta: ${escapeXml(nombreLimpioRuta)}</name>\n`;
+
+                ruta.paradas.forEach((p, idx) => {
+                    const nombreParadaUpper = String(p.referenciaOriginal || `PARADA ${idx + 1}`).toUpperCase().trim();
+                    const listaHorariosFormateados = (p.horarios || []).map(h => {
+                        const etq = (h.etiquetaTurno || "").trim();
+                        const hr = (h.horaPura || h.formatoMilitar || h.formatoCivil || "").replace(/^.+?:\s*/, '').trim();
+                        return etq ? `${etq}: ${hr}` : hr;
+                    }).filter(Boolean);
+
+                    const descripcionKml = listaHorariosFormateados.length > 0
+                        ? `Horarios - ${listaHorariosFormateados.join(' | ')}`
+                        : `Municipio: ${p.municipioParada || 'General'}`;
+
+                    xml += `      <Placemark>\n`;
+                    xml += `        <name>${escapeXml(nombreParadaUpper)}</name>\n`;
+                    xml += `        <description>${escapeXml(descripcionKml)}</description>\n`;
+                    xml += `        <Point>\n`;
+                    xml += `          <coordinates>${Number(p.lng).toFixed(6)},${Number(p.lat).toFixed(6)},0</coordinates>\n`;
+                    xml += `        </Point>\n`;
+                    xml += `      </Placemark>\n`;
+                });
+
+                if (Array.isArray(ruta.trazadoVial) && ruta.trazadoVial.length >= 2) {
+                    const coordsLine = ruta.trazadoVial.map(pt => `${Number(pt[1]).toFixed(6)},${Number(pt[0]).toFixed(6)},0`).join('\n            ');
+                    xml += `      <Placemark>\n`;
+                    xml += `        <name>Línea</name>\n`;
+                    xml += `        <LineString>\n`;
+                    xml += `          <tessellate>1</tessellate>\n`;
+                    xml += `          <coordinates>\n            ${coordsLine}\n          </coordinates>\n`;
+                    xml += `        </LineString>\n`;
+                    xml += `      </Placemark>\n`;
+                }
+
+                xml += `    </Folder>\n`;
+            });
+
+            xml += `\n  </Document>\n`;
+            xml += `</kml>`;
+            return xml;
+        }
+
+        async function ejecutarFabricacionKmlConGemini() {
+            const empresaSeleccionada = document.getElementById("selectEmpresaFabricador").value.trim();
+            const estadoBase = document.getElementById("inputEstadoFabricador").value.trim() || "Nuevo León";
+            const apiKey = document.getElementById("inputApiKeyFabricador").value.trim();
+            const csvCrudo = document.getElementById("txtContenidoCsvFabricador").value.trim();
+            const geocodificarFaltantes = document.getElementById("chkGeocodificarFaltantesCsv").checked;
+            const trazarAsfalto = document.getElementById("chkTrazarAsfaltoFabricador").checked;
+
+            if (!empresaSeleccionada) return alert("⚠️ Selecciona la Empresa Destino.");
+            if (!apiKey) return alert("⚠️ Ingresa tu Gemini API Key.");
+            if (!csvCrudo) return alert("⚠️ Sube un archivo CSV o pega el contenido de las rutas.");
+
+            const btn = document.getElementById("btnFabricarKmlConGemini");
+            const lblProg = document.getElementById("lblProgresoFabricador");
+            const boxSalida = document.getElementById("boxAccionesSalidaFabricador");
+
+            btn.disabled = true;
+            btn.innerHTML = `<span>⏳</span> Analizando CSV con Gemini...`;
+            lblProg.classList.remove("hidden");
+            lblProg.innerText = "🧠 Estructurando rutas, paradas y horarios por turno con Gemini...";
+            boxSalida.classList.add("hidden");
+
+            const prompt = `Eres un experto en logística de transporte de personal industrial en ${estadoBase}, México.
+Convierte el siguiente CSV o listado de rutas en un JSON limpio, ordenado por ruta y secuencia de paradas.
+
+REGLAS ESTRICTAS:
+1. Agrupa todas las paradas que pertenezcan a la misma ruta dentro de un mismo objeto en el arreglo.
+2. Si la fila ya incluye coordenadas (latitud y longitud o "lat, lng"), extráelas como números en "lat" y "lng" (en México latitud es positiva ~14 a 33 y longitud es negativa ~-118 a -85). Si no trae coordenadas, pon null.
+3. Extrae TODOS los horarios de cada parada en el arreglo "horarios". Cada turno debe tener:
+   - "etiquetaTurno": nombre o entrada del turno (ejemplo: "Día", "Tarde", "Tarde 12h", "Noche", "06:30", "07:00", "14:30", "22:30").
+   - "horaPura": hora exacta en que el camión pasa por esa parada (ejemplo: "05:50", "13:50", "17:45").
+4. Coloca "referenciaOriginal" en MAYÚSCULAS claras (ejemplo: "AVE. CENTRAL Y LOMAS LARGA (MERCADIA)").
+
+Devuelve EXCLUSIVAMENTE un JSON válido con esta estructura:
+[
+  {
+    "nombreRuta": "Nombre oficial de la ruta",
+    "municipio": "Municipio principal",
+    "paradas": [
+      {
+        "numeroParada": 1,
+        "referenciaOriginal": "NOMBRE DE PARADA EN MAYUSCULAS",
+        "cruce": "Calle o cruce vial",
+        "colonia": "Colonia o sector",
+        "municipioParada": "Municipio de la parada",
+        "lat": 25.6866,
+        "lng": -100.3161,
+        "horarios": [
+          { "etiquetaTurno": "Día", "horaPura": "05:50" },
+          { "etiquetaTurno": "Tarde", "horaPura": "13:50" }
+        ]
+      }
+    ]
+  }
+]
+
+[CONTENIDO CSV]:
+${csvCrudo}`;
+
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
+                    })
+                });
+
+                if (!res.ok) {
+                    const errData = await res.json();
+                    throw new Error(errData.error?.message || `Error HTTP ${res.status}`);
+                }
+
+                const data = await res.json();
+                let rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+                rawJson = rawJson.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
+                let rutasEstructuradas = JSON.parse(rawJson);
+                if (!Array.isArray(rutasEstructuradas)) rutasEstructuradas = [rutasEstructuradas];
+
+                rutasMultiFolderCargadas = [];
+                vistaPreviaPuntos = [];
+                const todasLineas = [];
+
+                for (let rIdx = 0; rIdx < rutasEstructuradas.length; rIdx++) {
+                    const r = rutasEstructuradas[rIdx];
+                    const paradasValidas = [];
+                    const coordsParaTrazo = [];
+
+                    for (let pIdx = 0; pIdx < (r.paradas || []).length; pIdx++) {
+                        const p = r.paradas[pIdx];
+                        let lat = parseFloat(p.lat);
+                        let lng = parseFloat(p.lng);
+
+                        if ((isNaN(lat) || isNaN(lng) || lat === 0 || lng === 0) && geocodificarFaltantes) {
+                            lblProg.innerText = `📍 Geocodificando parada ${pIdx + 1} de "${r.nombreRuta}"...`;
+                            const geo = await geocodificarParadaCsv(p, p.municipioParada || r.municipio || "General", estadoBase);
+                            if (geo) {
+                                lat = geo.lat;
+                                lng = geo.lng;
+                            }
+                            await new Promise(ok => setTimeout(ok, 1100));
+                        }
+
+                        if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
+                            const horariosNorm = (Array.isArray(p.horarios) ? p.horarios : []).map((h, hIdx) => {
+                                const etq = (h.etiquetaTurno || `Turno ${hIdx + 1}`).trim();
+                                const hr = (h.horaPura || h.formatoCivil || "").replace(/^.+?:\s*/, '').trim();
+                                return {
+                                    etiquetaTurno: etq,
+                                    horaPura: hr,
+                                    formatoCivil: `${etq}: ${hr}`,
+                                    formatoMilitar: hr.replace(/\s*[AaPp][Mm]/i, '').trim()
+                                };
+                            }).filter(h => h.horaPura);
+
+                            const paradaObj = {
+                                numeroParada: pIdx + 1,
+                                referenciaOriginal: String(p.referenciaOriginal || `PARADA ${pIdx + 1}`).toUpperCase().trim(),
+                                cruce: p.cruce || "",
+                                colonia: p.colonia || "",
+                                municipioParada: p.municipioParada || r.municipio || "General",
+                                coordenadasAbordaje: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+                                lat: parseFloat(lat.toFixed(6)),
+                                lng: parseFloat(lng.toFixed(6)),
+                                horarios: horariosNorm
+                            };
+                            paradasValidas.push(paradaObj);
+                            coordsParaTrazo.push([paradaObj.lat, paradaObj.lng]);
+
+                            vistaPreviaPuntos.push({
+                                clave: `r${rIdx + 1}_p${paradaObj.numeroParada}`,
+                                rutaNombre: r.nombreRuta,
+                                referenciaOriginal: paradaObj.referenciaOriginal,
+                                colonia: horariosNorm.map(h => h.formatoCivil).join(" | "),
+                                municipio: paradaObj.municipioParada,
+                                coordenadas: paradaObj.coordenadasAbordaje,
+                                lat: paradaObj.lat,
+                                lng: paradaObj.lng,
+                                horarios: horariosNorm
+                            });
+                        }
+                    }
+
+                    let trazoRuta = null;
+                    if (trazarAsfalto && coordsParaTrazo.length >= 2) {
+                        lblProg.innerText = `🛣️ Trazando asfalto OSRM para "${r.nombreRuta}"...`;
+                        trazoRuta = await obtenerTrazoAsfaltoOSRM(coordsParaTrazo);
+                        if (trazoRuta) todasLineas.push(...trazoRuta);
+                    }
+
+                    if (paradasValidas.length > 0) {
+                        rutasMultiFolderCargadas.push({
+                            nombreRuta: r.nombreRuta || `Ruta ${rIdx + 1}`,
+                            paradas: paradasValidas,
+                            trazadoVial: trazoRuta
+                        });
+                    }
+                }
+
+                if (rutasMultiFolderCargadas.length === 0) {
+                    throw new Error("No se obtuvieron paradas con coordenadas válidas. Verifica los nombres de calle/municipio o incluye Lat/Lng en el CSV.");
+                }
+
+                document.getElementById("selectEmpresaRuta").value = empresaSeleccionada;
+                document.getElementById("inputNombreRutaManual").value = rutasMultiFolderCargadas.length === 1
+                    ? rutasMultiFolderCargadas[0].nombreRuta
+                    : `${empresaSeleccionada.toUpperCase()} (${rutasMultiFolderCargadas.length} RUTAS)`;
+
+                kmlFabricadoGenerado = construirXmlKmlDesdeRutas(empresaSeleccionada, rutasMultiFolderCargadas);
+                trazadoVialRuta = todasLineas.length > 0 ? todasLineas : null;
+
+                renderizarTablaYMapa();
+                boxSalida.classList.remove("hidden");
+                lblProg.innerText = `✅ ¡Listo! ${rutasMultiFolderCargadas.length} ruta(s) y ${vistaPreviaPuntos.length} paradas fabricadas con horarios maestros.`;
+
+            } catch (err) {
+                console.error("Error fabricando KML:", err);
+                lblProg.innerText = `❌ Error: ${err.message}`;
+                alert("Error en Fabricador KML: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<span>🧠</span> Procesar CSV con Gemini y Construir KML/KMZ`;
+            }
+        }
+
+        async function descargarArchivoFabricado(formato) {
+            if (!kmlFabricadoGenerado) return alert("Primero fabrica el KML/KMZ con Gemini.");
+            const empresaSeleccionada = document.getElementById("selectEmpresaFabricador").value.trim() || "empresa";
+            const empKey = sanitizarKey(empresaSeleccionada);
+
+            if (formato === "KML") {
+                const blob = new Blob([kmlFabricadoGenerado], { type: "application/vnd.google-earth.kml+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `Rutas_${empKey.toUpperCase()}_Maestro.kml`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            } else if (formato === "KMZ") {
+                const zip = new JSZip();
+                zip.file("doc.kml", kmlFabricadoGenerado);
+                const kmzBlob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+                const url = URL.createObjectURL(kmzBlob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `Rutas_${empKey.toUpperCase()}_Maestro.kmz`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
         }
 
         // =========================================================================
@@ -959,23 +1482,6 @@
             });
         }
 
-        function parsearHorariosDesdeTexto(descTexto) {
-            if (!descTexto) return [];
-            const listaHorarios = [];
-            const regexTurnos = /(T\d+|Día|Noche|Tarde|Turno\s*\d+)?\s*[:=-]?\s*(\b\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?\b)/gi;
-            let match;
-            while ((match = regexTurnos.exec(descTexto)) !== null) {
-                const etiqueta = match[1] ? match[1].trim() : `Turno ${listaHorarios.length + 1}`;
-                const hora = match[2].trim();
-                listaHorarios.push({
-                    etiquetaTurno: etiqueta,
-                    formatoCivil: hora,
-                    formatoMilitar: hora.replace(/\s*[AaPp][Mm]/i, '').trim()
-                });
-            }
-            return listaHorarios;
-        }
-
         async function procesarGeoJsonDirecto(file) {
             const feedback = document.getElementById("fileFeedbackRuta");
             const rawText = await file.text();
@@ -1029,7 +1535,7 @@
                 clave: `parada_${p.numeroParada}`,
                 rutaNombre: nombreSugerido,
                 referenciaOriginal: p.referenciaOriginal,
-                colonia: (p.horarios || []).map(h => h.formatoCivil).join(" / "),
+                colonia: (p.horarios || []).map(h => h.formatoCivil).join(" | "),
                 municipio: p.municipioParada,
                 coordenadas: p.coordenadasAbordaje,
                 lat: p.lat,
@@ -1122,11 +1628,15 @@
                 }
 
                 const folders = Array.from(xmlDoc.getElementsByTagName("Folder"));
-                const nombreSugerido = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").toUpperCase();
+                const docName = xmlDoc.getElementsByTagName("Document")[0]?.getElementsByTagName("name")[0]?.textContent?.trim();
+                const nombreSugerido = docName || file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").toUpperCase();
 
                 if (folders.length > 0) {
                     folders.forEach(folder => {
-                        const nomFolder = (folder.getElementsByTagName("name")[0]?.textContent?.trim() || "Ruta KML").replace(/^Ruta:\s*/i, '').trim();
+                        let nomFolder = (folder.getElementsByTagName("name")[0]?.textContent?.trim() || "").replace(/^Ruta:\s*/i, '').trim();
+                        if (!nomFolder || nomFolder.toLowerCase() === "capa sin título" || nomFolder.toLowerCase() === "untitled layer") {
+                            nomFolder = nombreSugerido;
+                        }
                         const { paradas, lineasAsfalto } = extraerContenedorKML(folder);
                         if (paradas.length > 0) {
                             rutasMultiFolderCargadas.push({
@@ -1155,7 +1665,7 @@
                             clave: `r${rIdx + 1}_p${p.numeroParada}`,
                             rutaNombre: rt.nombreRuta,
                             referenciaOriginal: p.referenciaOriginal,
-                            colonia: (p.horarios || []).map(h => h.formatoCivil).join(" / "),
+                            colonia: (p.horarios || []).map(h => h.formatoCivil).join(" | "),
                             municipio: p.municipioParada,
                             coordenadas: p.coordenadasAbordaje,
                             lat: p.lat,
@@ -1181,7 +1691,8 @@
         async function inyectarRutaEmpresarialFirebase() {
             if (rutasMultiFolderCargadas.length === 0) return alert("⚠️ No hay paradas de ruta cargadas.");
 
-            const empresaSeleccionada = document.getElementById("selectEmpresaRuta").value.trim();
+            const empresaSeleccionada = document.getElementById("selectEmpresaRuta").value.trim()
+                || document.getElementById("selectEmpresaFabricador")?.value.trim();
             const rutaNombreInput = document.getElementById("inputNombreRutaManual").value.trim();
 
             if (!empresaSeleccionada) return alert("Debes seleccionar una Empresa Cliente.");
@@ -1189,6 +1700,7 @@
 
             const metaEmp = resolverEmpresaCanonica(empresaSeleccionada);
             const empKey = metaEmp.empresaKey;
+            const estadoRuta = document.getElementById("inputEstadoFabricador")?.value.trim() || "Nuevo León";
             const updatesBatch = {};
 
             rutasMultiFolderCargadas.forEach((rt, idx) => {
@@ -1201,8 +1713,8 @@
                     numeroParada: pIdx + 1,
                     referenciaOriginal: r.referenciaOriginal,
                     callePrincipal: r.referenciaOriginal,
-                    cruceInterseccion: "",
-                    coloniaFraccionamiento: "",
+                    cruceInterseccion: r.cruce || "",
+                    coloniaFraccionamiento: r.colonia || "",
                     municipioParada: r.municipioParada || "General",
                     coordenadasAbordaje: r.coordenadasAbordaje,
                     estadoGeocodificacion: "Exacta (KML Oficial)",
@@ -1218,8 +1730,8 @@
                     empresaDestino: metaEmp.nombreComercial,
                     empresaKey: empKey,
                     municipio: paradasCanonica[0]?.municipioParada || "General",
-                    estado: "Nuevo León",
-                    estadoMunicipio: `${paradasCanonica[0]?.municipioParada || 'General'}, Nuevo León`,
+                    estado: estadoRuta,
+                    estadoMunicipio: `${paradasCanonica[0]?.municipioParada || 'General'}, ${estadoRuta}`,
                     puntosAbordaje: paradasCanonica.map(p => p.referenciaOriginal).join(", "),
                     horarioPaso: Array.from(setHorarios).join(" / ") || "No especificado",
                     coordenadasAbordaje: paradasCanonica[0]?.coordenadasAbordaje || "",
@@ -1277,7 +1789,7 @@
                 if (!isNaN(lat) && !isNaN(lng)) {
                     bounds.push([lat, lng]);
                     const mk = L.marker([lat, lng], { icon: crearIconoLagrimaGPS(idx + 1, '#0284c7') }).addTo(markersGroup);
-                    mk.bindPopup(`<b>${escapeHtml(item.referenciaOriginal)}</b><br><span class="text-xs text-cyber-cyan font-mono">${lat}, ${lng}</span>`);
+                    mk.bindPopup(`<b>${escapeHtml(item.referenciaOriginal)}</b><br><span class="text-xs text-amber-400">${escapeHtml(item.colonia || '')}</span><br><span class="text-xs text-cyber-cyan font-mono">${lat}, ${lng}</span>`);
                 }
 
                 const tr = document.createElement("tr");
@@ -1285,7 +1797,7 @@
                 tr.innerHTML = `
                     <td class="p-2.5 font-mono text-[10px] text-slate-400 select-all">${escapeHtml(item.rutaNombre || item.clave || ('#' + (idx + 1)))}</td>
                     <td class="p-2.5 font-semibold text-white">${escapeHtml(item.referenciaOriginal || '')}</td>
-                    <td class="p-2.5 text-slate-400">${escapeHtml(item.colonia || '-')}</td>
+                    <td class="p-2.5 text-amber-300 font-mono text-[11px]">${escapeHtml(item.colonia || '-')}</td>
                     <td class="p-2.5 text-cyber-cyan">${escapeHtml(item.municipio || 'General')}</td>
                     <td class="p-2.5 font-mono text-emerald-400">${escapeHtml(item.coordenadas || '')}</td>
                     <td class="p-2.5 text-center">
@@ -1306,7 +1818,7 @@
             }
         }
 
-        function crearIconoPin(num, colorHex) {
+        function crearIconoLagrimaGPS(num, colorHex) {
             return L.divIcon({
                 className: 'custom-gps-pin',
                 html: `<div class="gps-pin-marker">
@@ -1337,17 +1849,20 @@
         }
 
         function exportarCoordenadasAKml() {
+            if (kmlFabricadoGenerado) {
+                return descargarArchivoFabricado('KML');
+            }
             if (vistaPreviaPuntos.length === 0) return alert("⚠️ No hay puntos en vista previa para exportar.");
 
             let kmlString = `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2">
+<kml xmlns="[http://www.opengis.net/kml/2.2](http://www.opengis.net/kml/2.2)">
   <Document>
     <name>Geocatalogo_${estadoActualKey.toUpperCase()}</name>
 `;
             vistaPreviaPuntos.forEach((r, idx) => {
                 kmlString += `    <Placemark>
-      <name>${escapeHtml(r.referenciaOriginal || ('Punto ' + (idx + 1)))}</name>
-      <description>Municipio: ${escapeHtml(r.municipio || 'General')}</description>
+      <name>${escapeXml(r.referenciaOriginal || ('Punto ' + (idx + 1)))}</name>
+      <description>Municipio: ${escapeXml(r.municipio || 'General')}</description>
       <Point><coordinates>${r.lng},${r.lat},0</coordinates></Point>
     </Placemark>\n`;
             });
@@ -1378,8 +1893,11 @@
             vistaPreviaPuntos = [];
             rutasMultiFolderCargadas = [];
             trazadoVialRuta = null;
+            kmlFabricadoGenerado = "";
             markersGroup.clearLayers();
             polylineGroup.clearLayers();
+            document.getElementById("boxAccionesSalidaFabricador")?.classList.add("hidden");
+            document.getElementById("lblProgresoFabricador")?.classList.add("hidden");
             renderizarTablaYMapa();
             restaurarBotonesInyeccion();
             document.getElementById("panelProgreso").classList.add("hidden");

@@ -107,13 +107,13 @@
         <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-cyber-border pb-5">
             <div>
                 <h1 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                    <span class="text-cyber-accent">⚡</span> Motor Logístico de Transporte <span class="text-xs bg-cyber-accent/20 text-cyber-accent px-2 py-0.5 rounded border border-cyber-accent/40 font-mono">v14.0 Canonical-OSRM</span>
+                    <span class="text-cyber-accent">⚡</span> Motor Logístico de Transporte <span class="text-xs bg-cyber-accent/20 text-cyber-accent px-2 py-0.5 rounded border border-cyber-accent/40 font-mono">v14.2 KML-Sync</span>
                 </h1>
                 <p class="text-xs text-slate-400 mt-1">Extracción masiva multi-archivo, ruteo vial continuo OSRM y persistencia canónica en Firebase.</p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
                 <a href="m6_extractor_coordenadas.html" class="bg-cyber-cyan/20 hover:bg-cyber-cyan/30 text-cyber-cyan border border-cyber-cyan/40 font-mono text-xs px-3.5 py-2 rounded-xl flex items-center gap-2 transition-all shadow-sm">
-                    <span>🛰️</span> Cosecha INEGI
+                    <span>🛰️</span> Cosecha INEGI / KML
                 </a>
                 <a href="m6_transporte.html" class="bg-cyber-card hover:bg-slate-800 text-slate-300 border border-cyber-border font-mono text-xs px-3.5 py-2 rounded-xl flex items-center gap-2 transition-all">
                     <span>←</span> Volver a M6 Logística
@@ -295,7 +295,7 @@
     <!-- MÓDULO JS PRINCIPAL -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, get, set, update, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getDatabase, ref, get, set, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDxgP1YnycCEqkQ2vr3SPkwc9QMhtG8Zqw",
@@ -353,6 +353,8 @@
 
         document.addEventListener("DOMContentLoaded", async () => {
             inicializarMapaLeafletMotor();
+            const savedKey = localStorage.getItem("GEMINI_API_KEY_VACANTES") || localStorage.getItem("GEMINI_API_KEY_M6") || "";
+            if (savedKey) document.getElementById("apiKeyGemini").value = savedKey;
             await cargarEmpresasDesdeCacheOFirebase();
         });
 
@@ -704,7 +706,7 @@
                 estado: est,
                 estadoMunicipio: mun + ", " + est,
                 puntosAbordaje: listaTexto || "Sin paradas definidas",
-                horarioPaso: Array.from(setHorarios).join(" / ") || (r.horarioPaso || "No especificado"),
+                horarioPaso: Array.from(setHorarios).join(" | ") || (r.horarioPaso || "No especificado"),
                 coordenadasAbordaje: primeraGPS ? primeraGPS.coordenadasAbordaje : (r.coordenadasAbordaje || ""),
                 distanciaTotalKm: r.distanciaTotalKm || "0.0",
                 tiempoEstimadoMin: r.tiempoEstimadoMin || 0,
@@ -727,7 +729,63 @@
         }
 
         // =========================================================================
-        // PARSER KML/KMZ: MULTI-RUTA (FOLDERS) Y HORARIOS
+        // PARSER DE HORARIOS MAESTRO HOMOLOGADO (KATCON, SERVILAMINA Y TECONNEX)
+        // =========================================================================
+        function parsearHorariosDesdeDescripcion(descTexto) {
+            if (!descTexto) return [];
+            const limpio = String(descTexto).replace(/^Horarios\s*-\s*/i, '').trim();
+            if (!limpio) return [];
+
+            if (limpio.includes('|')) {
+                return limpio.split('|').map((bloque, idx) => {
+                    const seg = bloque.trim();
+                    if (!seg) return null;
+                    const matchEtiquetaHora = seg.match(/^(.+?):\s*(\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?)$/);
+                    if (matchEtiquetaHora) {
+                        const etiqueta = matchEtiquetaHora[1].trim();
+                        const horaPaso = matchEtiquetaHora[2].trim();
+                        return {
+                            etiquetaTurno: etiqueta,
+                            formatoCivil: `${etiqueta}: ${horaPaso}`,
+                            formatoMilitar: horaPaso.replace(/\s*[AaPp][Mm]/i, '').trim()
+                        };
+                    }
+                    return {
+                        etiquetaTurno: `Turno ${idx + 1}`,
+                        formatoCivil: seg,
+                        formatoMilitar: seg.replace(/\s*[AaPp][Mm]/i, '').trim()
+                    };
+                }).filter(Boolean);
+            }
+
+            const matchUnico = limpio.match(/^(.+?):\s*(\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?)$/);
+            if (matchUnico) {
+                const etiqueta = matchUnico[1].trim();
+                const horaPaso = matchUnico[2].trim();
+                return [{
+                    etiquetaTurno: etiqueta,
+                    formatoCivil: `${etiqueta}: ${horaPaso}`,
+                    formatoMilitar: horaPaso.replace(/\s*[AaPp][Mm]/i, '').trim()
+                }];
+            }
+
+            const listaHorarios = [];
+            const regexTurnos = /(T\d+|Día|Noche|Tarde(?:\s*12h)?|Turno\s*\d+)?\s*[:=-]?\s*(\b\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?\b)/gi;
+            let match;
+            while ((match = regexTurnos.exec(limpio)) !== null) {
+                const etiqueta = match[1] ? match[1].trim() : `Turno ${listaHorarios.length + 1}`;
+                const hora = match[2].trim();
+                listaHorarios.push({
+                    etiquetaTurno: etiqueta,
+                    formatoCivil: match[1] ? `${etiqueta}: ${hora}` : hora,
+                    formatoMilitar: hora.replace(/\s*[AaPp][Mm]/i, '').trim()
+                });
+            }
+            return listaHorarios;
+        }
+
+        // =========================================================================
+        // PARSER KML/KMZ: MULTI-RUTA (FOLDERS) Y HORARIOS HOMOLOGADOS
         // =========================================================================
         async function procesarArchivoKMZoKML(file) {
             let kmlTexto = "";
@@ -746,23 +804,6 @@
             const kmlLimpio = kmlTexto.replace(/xmlns(:\w+)?="[^"]*"/g, '').replace(/<(\/)?(\w+):/g, '<$1');
             const parser = new DOMParser();
             const xmlDoc = parser.parseFromString(kmlLimpio, "text/xml");
-
-            function parsearHorariosDesdeDescripcion(descTexto) {
-                if (!descTexto) return [];
-                const listaHorarios = [];
-                const regexTurnos = /(T\d+|Día|Noche|Tarde|Turno\s*\d+)?\s*[:=-]?\s*(\b\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?\b)/gi;
-                let match;
-                while ((match = regexTurnos.exec(descTexto)) !== null) {
-                    const etiqueta = match[1] ? match[1].trim() : `Turno ${listaHorarios.length + 1}`;
-                    const hora = match[2].trim();
-                    listaHorarios.push({
-                        etiquetaTurno: etiqueta,
-                        formatoCivil: hora,
-                        formatoMilitar: hora.replace(/\s*[AaPp][Mm]/i, '').trim()
-                    });
-                }
-                return listaHorarios;
-            }
 
             function extraerParadasYLineasDeContenedor(contenedorElement) {
                 const placemarks = Array.from(contenedorElement.getElementsByTagName("Placemark"));
@@ -820,26 +861,29 @@
             }
 
             const folders = Array.from(xmlDoc.getElementsByTagName("Folder"));
+            const nombreDoc = xmlDoc.getElementsByTagName("Document")[0]?.getElementsByTagName("name")[0]?.textContent?.trim();
+            const nombreBaseArchivo = nombreDoc || file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").toUpperCase().trim();
             const coleccionExtraida = [];
 
             if (folders.length > 0) {
                 folders.forEach(folder => {
-                    const nombreFolder = folder.getElementsByTagName("name")[0]?.textContent?.trim() || "Ruta KML";
+                    let nombreFolder = (folder.getElementsByTagName("name")[0]?.textContent?.trim() || "").replace(/^Ruta:\s*/i, '').trim();
+                    if (!nombreFolder || nombreFolder.toLowerCase() === "capa sin título" || nombreFolder.toLowerCase() === "untitled layer") {
+                        nombreFolder = nombreBaseArchivo;
+                    }
                     const { paradas, trazadoAsfalto } = extraerParadasYLineasDeContenedor(folder);
                     if (paradas.length > 0) {
                         coleccionExtraida.push({
-                            nombreRuta: nombreFolder.replace(/^Ruta:\s*/i, '').trim(),
+                            nombreRuta: nombreFolder,
                             paradas: paradas,
                             trazadoVial: trazadoAsfalto.length > 0 ? trazadoAsfalto : null
                         });
                     }
                 });
             } else {
-                const nombreDoc = xmlDoc.getElementsByTagName("Document")[0]?.getElementsByTagName("name")[0]?.textContent?.trim();
-                const nombreFinal = nombreDoc || file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ").toUpperCase().trim();
                 const { paradas, trazadoAsfalto } = extraerParadasYLineasDeContenedor(xmlDoc);
                 coleccionExtraida.push({
-                    nombreRuta: nombreFinal,
+                    nombreRuta: nombreBaseArchivo,
                     paradas: paradas,
                     trazadoVial: trazadoAsfalto.length > 0 ? trazadoAsfalto : null
                 });
@@ -951,8 +995,8 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
         "municipioParada": "Municipio específico de la parada",
         "coordenadasAbordaje": "25.xxxxxx, -100.xxxxxx o vacío si no viene en el archivo",
         "horarios": [
-          { "etiquetaTurno": "Día", "formatoCivil": "05:40 AM", "formatoMilitar": "05:40" },
-          { "etiquetaTurno": "Noche", "formatoCivil": "17:40 PM", "formatoMilitar": "17:40" }
+          { "etiquetaTurno": "Día", "formatoCivil": "Día: 05:40", "formatoMilitar": "05:40" },
+          { "etiquetaTurno": "Noche", "formatoCivil": "Noche: 17:40", "formatoMilitar": "17:40" }
         ]
       }
     ]
@@ -1008,7 +1052,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
         }
 
         // =========================================================================
-        // MOTOR OSRM VIAL: CONSULTA MULTIPUNTO CONTINUA (URL LIMPIA CORREGIDA)
+        // MOTOR OSRM VIAL: CONSULTA MULTIPUNTO CONTINUA
         // =========================================================================
         async function calcularRutaVialOSRM(coordenadasLatLng) {
             if (!coordenadasLatLng || coordenadasLatLng.length < 2) return null;
@@ -1155,7 +1199,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
         }
 
         // =========================================================================
-        // GEOCODIFICACIÓN SECUENCIAL SEGURA (URL NOMINATIM LIMPIA CORREGIDA)
+        // GEOCODIFICACIÓN SECUENCIAL SEGURA
         // =========================================================================
         async function geocodificarParada(parada, municipioGlobal, estado) {
             if (parada.coordenadasAbordaje && parada.coordenadasAbordaje.includes(",")) {
@@ -1393,8 +1437,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
             if (r) {
                 const p = r.paradas.find(item => item.numeroParada === numParada);
                 if (p) {
-                    const partes = valor.split("/").map(s => s.trim()).filter(Boolean);
-                    p.horarios = partes.map(h => ({ formatoCivil: h, formatoMilitar: h }));
+                    p.horarios = parsearHorariosDesdeDescripcion(valor);
                     document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
                 }
             }
@@ -1446,7 +1489,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
         }
 
         async function renderizarTablaYMapa() {
-            const tbody = document.getElementById("tablaResultadosPreCommit");
+            const tbody = document.getElementById("tbodyPuntos");
             tbody.innerHTML = "";
             markersGroup.clearLayers();
             polylineGroup.clearLayers();
@@ -1511,7 +1554,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                         `);
                     }
 
-                    const textoHorarios = (parada.horarios || []).map(h => h.formatoCivil).join(" / ");
+                    const textoHorarios = (parada.horarios || []).map(h => h.formatoCivil).join(" | ");
                     const tr = document.createElement("tr");
                     tr.className = "hover:bg-slate-800/40 border-b border-cyber-border/40 text-slate-300";
 
@@ -1536,7 +1579,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                             </div>
                         </td>
                         <td class="p-2.5 font-mono">
-                            <input type="text" value="${escapeHtml(textoHorarios)}" onchange="actualizarHorariosTexto('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Ej: 05:40 AM / 17:40 PM" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-cyber-amber focus:outline-none">
+                            <input type="text" value="${escapeHtml(textoHorarios)}" onchange="actualizarHorariosTexto('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Ej: Día: 05:40 | Noche: 17:40" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-cyber-amber focus:outline-none">
                         </td>
                         <td class="p-2.5 font-mono">
                             <input type="text" value="${escapeHtml(parada.coordenadasAbordaje || '')}" onchange="actualizarCoordManual('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Lat, Lng" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-cyber-cyan focus:outline-none">
