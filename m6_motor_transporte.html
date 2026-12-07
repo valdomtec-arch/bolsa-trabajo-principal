@@ -107,7 +107,7 @@
         <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-cyber-border pb-5">
             <div>
                 <h1 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                    <span class="text-cyber-accent">⚡</span> Motor Logístico de Transporte <span class="text-xs bg-cyber-accent/20 text-cyber-accent px-2 py-0.5 rounded border border-cyber-accent/40 font-mono">v13.0 Resilient-Burst</span>
+                    <span class="text-cyber-accent">⚡</span> Motor Logístico de Transporte <span class="text-xs bg-cyber-accent/20 text-cyber-accent px-2 py-0.5 rounded border border-cyber-accent/40 font-mono">v14.0 Canonical-OSRM</span>
                 </h1>
                 <p class="text-xs text-slate-400 mt-1">Extracción masiva multi-archivo, ruteo vial continuo OSRM y persistencia canónica en Firebase.</p>
             </div>
@@ -259,8 +259,8 @@
                         <button id="btnSubirTodo" onclick="inyectarTodoAFirebase()" class="bg-cyber-emerald/20 hover:bg-cyber-emerald/40 text-cyber-emerald border border-cyber-emerald/40 px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
                             ⚡ Subir Todas
                         </button>
-                        <button id="btnLimpiarServidor" onclick="purgarYSanitizarFirebase()" title="Escanear y esterilizar rutas en Firebase para esta empresa" class="bg-cyber-rose/20 hover:bg-cyber-rose/40 text-cyber-rose border border-cyber-rose/40 px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1">
-                            <span>🧹</span> Purgar Servidor
+                        <button id="btnLimpiarServidor" onclick="purgarYSanitizarFirebase()" title="Escanear, unificar claves viejas y esterilizar rutas en Firebase para esta empresa" class="bg-cyber-rose/20 hover:bg-cyber-rose/40 text-cyber-rose border border-cyber-rose/40 px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1">
+                            <span>🧹</span> Unificar & Purgar
                         </button>
                     </div>
                 </div>
@@ -295,7 +295,7 @@
     <!-- MÓDULO JS PRINCIPAL -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getDatabase, ref, get, set, update, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDxgP1YnycCEqkQ2vr3SPkwc9QMhtG8Zqw",
@@ -315,6 +315,7 @@
             '#2563eb', '#db2777', '#ca8a04', '#0d9488', '#9333ea'
         ];
 
+        let mapaEmpresasCanonico = {};
         let coleccionRutas = [];
         let rutaSeleccionadaFiltro = "TODAS";
         let mapObj = null;
@@ -355,6 +356,15 @@
             await cargarEmpresasDesdeCacheOFirebase();
         });
 
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function inicializarMapaLeafletMotor() {
             try {
                 mapObj = L.map('mapaPreCommit', {
@@ -380,6 +390,24 @@
             }
         }
 
+        // Sanitización canónica continua sin guiones bajos
+        function sanitizarKey(str) {
+            return (str || "general").toLowerCase().trim()
+                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^a-z0-9]/g, "");
+        }
+
+        function resolverEmpresaCanonica(nombreOId) {
+            const comp = sanitizarKey(nombreOId);
+            if (mapaEmpresasCanonico[comp]) {
+                return mapaEmpresasCanonico[comp];
+            }
+            return {
+                empresaKey: comp || "general",
+                nombreComercial: String(nombreOId || "General").trim()
+            };
+        }
+
         async function cargarEmpresasDesdeCacheOFirebase() {
             try {
                 let dataEmpresas = null;
@@ -395,31 +423,32 @@
                     document.getElementById("lblEstadoCache").textContent = "Caché: Firebase Sincronizado";
                 }
 
+                mapaEmpresasCanonico = {};
                 const selectValidacion = document.getElementById("empresaValidacionIA");
                 selectValidacion.innerHTML = '<option value="">-- Selecciona Empresa --</option>';
                 
-                const listaNombres = [];
+                const listaOpciones = [];
                 Object.entries(dataEmpresas).forEach(([key, val]) => {
                     let nombreFinal = typeof val === 'object' && val !== null ? (val.nombreComercial || val.nombre || val.razonSocial || "") : val;
                     if (nombreFinal && !nombreFinal.startsWith("-") && !/^[a-z0-9_]{16,}$/i.test(nombreFinal.trim())) {
                         nombreFinal = String(nombreFinal).replace(/_/g, ' ').trim();
-                        if (!listaNombres.includes(nombreFinal)) listaNombres.push(nombreFinal);
+                        const keyCanonica = sanitizarKey(key);
+                        const meta = { empresaKey: keyCanonica, nombreComercial: nombreFinal };
+                        mapaEmpresasCanonico[keyCanonica] = meta;
+                        mapaEmpresasCanonico[sanitizarKey(nombreFinal)] = meta;
+
+                        if (!listaOpciones.some(o => o.empresaKey === keyCanonica)) {
+                            listaOpciones.push(meta);
+                        }
                     }
                 });
                 
-                listaNombres.sort((a, b) => a.localeCompare(b)).forEach(nom => {
-                    selectValidacion.innerHTML += '<option value="' + nom + '">' + nom + '</option>';
+                listaOpciones.sort((a, b) => a.nombreComercial.localeCompare(b.nombreComercial)).forEach(item => {
+                    selectValidacion.innerHTML += `<option value="${escapeHtml(item.nombreComercial)}" data-empkey="${escapeHtml(item.empresaKey)}">${escapeHtml(item.nombreComercial)}</option>`;
                 });
             } catch (e) {
                 console.error("Error cargando empresas:", e);
             }
-        }
-
-        // Sanitización canónica continua sin guiones bajos
-        function sanitizarKey(str) {
-            return (str || "general").toLowerCase().trim()
-                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                .replace(/[^a-z0-9]/g, "");
         }
 
         function generarClavePunto(texto, municipio) {
@@ -479,15 +508,32 @@
             const empresaNombre = document.getElementById("empresaValidacionIA").value.trim();
             if (!empresaNombre) return alert("⚠️ Selecciona una empresa.");
 
-            const empresaKey = sanitizarKey(empresaNombre);
-            try {
-                const snap = await get(ref(db, "rutas/" + empresaKey));
-                if (!snap.exists()) return alert("No se encontraron rutas registradas en el nodo [" + empresaKey + "].");
+            const metaEmp = resolverEmpresaCanonica(empresaNombre);
+            const empresaKey = metaEmp.empresaKey;
 
-                const rutasData = snap.val();
+            try {
+                const snapRoot = await get(ref(db, "rutas"));
+                const allRutas = snapRoot.val() || {};
+                const rutasData = {};
+
+                Object.entries(allRutas).forEach(([kNodo, nodoVal]) => {
+                    if (!nodoVal || typeof nodoVal !== 'object') return;
+                    if (sanitizarKey(kNodo) === empresaKey) {
+                        const subPool = (nodoVal.rutas && typeof nodoVal.rutas === 'object' && !Array.isArray(nodoVal.rutas))
+                            ? nodoVal.rutas
+                            : nodoVal;
+                        Object.assign(rutasData, subPool);
+                    }
+                });
+
+                if (Object.keys(rutasData).length === 0) {
+                    return alert("No se encontraron rutas registradas en el nodo [" + empresaKey + "].");
+                }
+
                 coleccionRutas = [];
 
                 Object.entries(rutasData).forEach(([idR, r]) => {
+                    if (!r || typeof r !== 'object') return;
                     let paradasNormalizadas = [];
                     if (Array.isArray(r.paradas) && r.paradas.length > 0) {
                         paradasNormalizadas = r.paradas.map((p, idx) => ({
@@ -523,7 +569,7 @@
                     coleccionRutas.push({
                         idRuta: idR,
                         nombreRuta: r.nombreRuta || idR,
-                        empresaDestino: empresaNombre,
+                        empresaDestino: metaEmp.nombreComercial,
                         empresaKey: empresaKey,
                         municipio: r.municipio || "General",
                         estado: r.estado || "Nuevo León",
@@ -540,7 +586,7 @@
 
                 actualizarSelectRutas();
                 await renderizarTablaYMapa();
-                alert("✅ Se cargaron " + coleccionRutas.length + " rutas de \"" + empresaNombre + "\" (Clave: " + empresaKey + ").");
+                alert("✅ Se cargaron " + coleccionRutas.length + " rutas de \"" + metaEmp.nombreComercial + "\" (Clave: " + empresaKey + ").");
             } catch (err) {
                 alert("Error al cargar rutas: " + err.message);
             }
@@ -589,7 +635,7 @@
             let opcionesSelect = "";
             coleccionRutas.forEach(r => {
                 r.paradas.forEach(p => {
-                    opcionesSelect += '<option value="' + r.nombreRuta + '||' + p.numeroParada + '">' + r.nombreRuta + ' - #' + p.numeroParada + ' (' + p.referenciaOriginal + ')</option>';
+                    opcionesSelect += '<option value="' + escapeHtml(r.nombreRuta) + '||' + p.numeroParada + '">' + escapeHtml(r.nombreRuta) + ' - #' + p.numeroParada + ' (' + escapeHtml(p.referenciaOriginal) + ')</option>';
                 });
             });
 
@@ -614,7 +660,7 @@
             pinBuscadorManual.bindPopup(
                 '<div class="font-sans text-xs space-y-1.5 p-1" style="min-width: 220px;">' +
                 '<b class="text-cyber-rose font-bold">🎯 Punto Localizado</b>' +
-                '<p class="text-slate-300 text-[11px] leading-tight">' + descripcion + '</p>' +
+                '<p class="text-slate-300 text-[11px] leading-tight">' + escapeHtml(descripcion) + '</p>' +
                 '<div class="font-mono text-emerald-400 font-bold bg-slate-900 px-2 py-1 rounded text-center">' + lat + ', ' + lng + '</div>' +
                 htmlAsignacion +
                 '</div>'
@@ -642,7 +688,7 @@
             const primeraGPS = paradas.find(p => p.coordenadasAbordaje && p.coordenadasAbordaje.includes(","));
             const mun = r.municipio || "General";
             const est = r.estado || "Nuevo León";
-            const empresaLimpia = sanitizarKey(r.empresaDestino);
+            const metaEmp = resolverEmpresaCanonica(r.empresaDestino);
 
             const rutKeyLimpia = (r.idRuta || r.nombreRuta || "ruta")
                 .toLowerCase().trim()
@@ -652,8 +698,8 @@
             return {
                 idRuta: rutKeyLimpia,
                 nombreRuta: r.nombreRuta || "Ruta Sin Nombre",
-                empresaDestino: r.empresaDestino || "General",
-                empresaKey: empresaLimpia,
+                empresaDestino: metaEmp.nombreComercial,
+                empresaKey: metaEmp.empresaKey,
                 municipio: mun,
                 estado: est,
                 estadoMunicipio: mun + ", " + est,
@@ -962,13 +1008,13 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
         }
 
         // =========================================================================
-        // MOTOR OSRM VIAL: CONSULTA MULTIPUNTO CONTINUA
+        // MOTOR OSRM VIAL: CONSULTA MULTIPUNTO CONTINUA (URL LIMPIA CORREGIDA)
         // =========================================================================
         async function calcularRutaVialOSRM(coordenadasLatLng) {
             if (!coordenadasLatLng || coordenadasLatLng.length < 2) return null;
 
             const coordsString = coordenadasLatLng.map(pt => parseFloat(pt[1]).toFixed(6) + ',' + parseFloat(pt[0]).toFixed(6)).join(';');
-            const urlOsrm = '[https://router.project-osrm.org/route/v1/driving/](https://router.project-osrm.org/route/v1/driving/)' + coordsString + '?overview=full&geometries=geojson&continue_straight=true';
+            const urlOsrm = `[https://router.project-osrm.org/route/v1/driving/$](https://router.project-osrm.org/route/v1/driving/$){coordsString}?overview=full&geometries=geojson&continue_straight=true`;
 
             try {
                 const res = await fetch(urlOsrm);
@@ -1001,7 +1047,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                 const lng2 = parseFloat(pDestino[1]).toFixed(6);
                 const lat2 = parseFloat(pDestino[0]).toFixed(6);
 
-                const tramoUrl = '[https://router.project-osrm.org/route/v1/driving/](https://router.project-osrm.org/route/v1/driving/)' + lng1 + ',' + lat1 + ';' + lng2 + ',' + lat2 + '?overview=full&geometries=geojson';
+                const tramoUrl = `[https://router.project-osrm.org/route/v1/driving/$](https://router.project-osrm.org/route/v1/driving/$){lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson`;
 
                 try {
                     const res = await fetch(tramoUrl);
@@ -1109,7 +1155,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
         }
 
         // =========================================================================
-        // GEOCODIFICACIÓN SECUENCIAL SEGURA
+        // GEOCODIFICACIÓN SECUENCIAL SEGURA (URL NOMINATIM LIMPIA CORREGIDA)
         // =========================================================================
         async function geocodificarParada(parada, municipioGlobal, estado) {
             if (parada.coordenadasAbordaje && parada.coordenadasAbordaje.includes(",")) {
@@ -1196,7 +1242,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                 for (let i = 0; i < archivos.length; i++) {
                     const f = archivos[i];
                     const ext = f.name.split('.').pop().toLowerCase();
-                    btn.innerHTML = `<span>⏳</span> Extrayendo (${i + 1}/${archivos.length}) ${f.name}...`;
+                    btn.innerHTML = `<span>⏳</span> Extrayendo (${i + 1}/${archivos.length}) ${escapeHtml(f.name)}...`;
 
                     let rutasExtraidas = [];
                     if (ext === 'kmz' || ext === 'kml') {
@@ -1299,7 +1345,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
             const select = document.getElementById("filtroRutaActiva");
             select.innerHTML = '<option value="TODAS">-- Todas las Rutas (Vista Rápida) --</option>';
             coleccionRutas.forEach(r => {
-                select.innerHTML += `<option value="${r.nombreRuta}">${r.nombreRuta}</option>`;
+                select.innerHTML += `<option value="${escapeHtml(r.nombreRuta)}">${escapeHtml(r.nombreRuta)}</option>`;
             });
             rutaSeleccionadaFiltro = "TODAS";
         }
@@ -1375,15 +1421,14 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
             if (pIdx === -1) return;
 
             const paradaObj = r.paradas[pIdx];
-            const rutaId = r.idRuta || r.nombreRuta.toLowerCase().trim().replace(/[^a-z0-9]/g, '_');
-            const empKey = sanitizarKey(r.empresaDestino);
+            const rutaNorm = normalizarRutaParaInyeccion(r);
 
             try {
-                await set(ref(db, `rutas/${empKey}/${rutaId}/paradas/${pIdx}`), paradaObj);
+                await set(ref(db, `rutas/${rutaNorm.empresaKey}/${rutaNorm.idRuta}/paradas/${pIdx}`), paradaObj);
                 if (paradaObj.coordenadasAbordaje) {
-                    await aprenderYGuardarEnGeocatalogo(paradaObj.referenciaOriginal, paradaObj.municipioParada || r.municipio, paradaObj.coordenadasAbordaje, r.estado);
+                    await aprenderYGuardarEnGeocatalogo(paradaObj.referenciaOriginal, paradaObj.municipioParada || rutaNorm.municipio, paradaObj.coordenadasAbordaje, rutaNorm.estado);
                 }
-                alert("✅ Parada individual guardada en Firebase (Nodo: " + empKey + ").");
+                alert("✅ Parada individual guardada en Firebase (Nodo: " + rutaNorm.empresaKey + ").");
             } catch (err) {
                 alert("Error: " + err.message);
             }
@@ -1452,16 +1497,16 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                         marker.bindPopup(`
                             <div class="font-sans text-xs space-y-1.5 p-1" style="min-width: 220px;">
                                 <div class="flex items-center justify-between border-b border-slate-700 pb-1">
-                                    <span class="font-bold text-white uppercase text-[11px]">${ruta.nombreRuta}</span>
+                                    <span class="font-bold text-white uppercase text-[11px]">${escapeHtml(ruta.nombreRuta)}</span>
                                     <span class="px-2 py-0.5 rounded text-[10px] font-bold font-mono text-slate-950" style="background-color: ${colorRutaActual};">
                                         #${parada.numeroParada}
                                     </span>
                                 </div>
-                                <p class="text-slate-200"><b>Referencia:</b> ${parada.referenciaOriginal || 'Sin nombre'}</p>
-                                <p class="text-slate-400 text-[11px]"><b>Municipio:</b> ${parada.municipioParada || ruta.municipio || 'General'}</p>
-                                <p class="text-slate-400 text-[11px]"><b>Cruce:</b> ${parada.cruceInterseccion || parada.cruceVialEnriquecido || 'Sin especificar'}</p>
+                                <p class="text-slate-200"><b>Referencia:</b> ${escapeHtml(parada.referenciaOriginal || 'Sin nombre')}</p>
+                                <p class="text-slate-400 text-[11px]"><b>Municipio:</b> ${escapeHtml(parada.municipioParada || ruta.municipio || 'General')}</p>
+                                <p class="text-slate-400 text-[11px]"><b>Cruce:</b> ${escapeHtml(parada.cruceInterseccion || parada.cruceVialEnriquecido || 'Sin especificar')}</p>
                                 <div class="font-mono text-emerald-400 font-bold bg-slate-900 px-2 py-1 rounded text-center">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
-                                <div class="text-[10px] text-cyber-cyan font-mono text-right pt-0.5">Origen: ${parada.estadoGeocodificacion || 'Manual'}</div>
+                                <div class="text-[10px] text-cyber-cyan font-mono text-right pt-0.5">Origen: ${escapeHtml(parada.estadoGeocodificacion || 'Manual')}</div>
                             </div>
                         `);
                     }
@@ -1471,7 +1516,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                     tr.className = "hover:bg-slate-800/40 border-b border-cyber-border/40 text-slate-300";
 
                     let botonAuditar = valida ? 
-                        `<button type="button" onclick="auditarPuntoEnMapa('${idCompuesta}', ${lat}, ${lng})" title="Auditar en mapa" class="btn-audit-press inline-flex items-center justify-center bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/50 text-cyber-cyan px-2.5 py-1.5 rounded-md text-xs font-bold">
+                        `<button type="button" onclick="auditarPuntoEnMapa('${escapeHtml(idCompuesta)}', ${lat}, ${lng})" title="Auditar en mapa" class="btn-audit-press inline-flex items-center justify-center bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/50 text-cyber-cyan px-2.5 py-1.5 rounded-md text-xs font-bold">
                             <span>🎯 Ver</span>
                         </button>` : `<span class="text-[10px] text-slate-500 font-mono italic">Sin GPS</span>`;
 
@@ -1479,26 +1524,26 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                         <td class="p-2.5 whitespace-nowrap">
                             <div class="flex items-center gap-2">
                                 <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0 shadow-sm" style="background-color: ${colorRutaActual};"></span>
-                                <span class="font-bold text-white">${ruta.nombreRuta}</span>
+                                <span class="font-bold text-white">${escapeHtml(ruta.nombreRuta)}</span>
                             </div>
                             <div class="text-[10px] font-mono font-bold ml-4.5" style="color: ${colorRutaActual};">Parada #${parada.numeroParada}</div>
                         </td>
                         <td class="p-2.5">
-                            <input type="text" value="${parada.referenciaOriginal || ''}" onchange="actualizarReferenciaParada('${ruta.nombreRuta}', ${parada.numeroParada}, this.value)" placeholder="Referencia" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-cyber-accent mb-1">
+                            <input type="text" value="${escapeHtml(parada.referenciaOriginal || '')}" onchange="actualizarReferenciaParada('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Referencia" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-cyber-accent mb-1">
                             <div class="grid grid-cols-2 gap-1">
-                                <input type="text" value="${parada.cruceInterseccion || parada.cruceVialEnriquecido || ''}" onchange="actualizarCruceParada('${ruta.nombreRuta}', ${parada.numeroParada}, this.value)" placeholder="Cruce vial" class="bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-400 focus:outline-none">
-                                <input type="text" value="${parada.municipioParada || ruta.municipio || ''}" onchange="actualizarMunicipioParada('${ruta.nombreRuta}', ${parada.numeroParada}, this.value)" placeholder="Municipio" class="bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-[11px] text-cyber-cyan focus:outline-none">
+                                <input type="text" value="${escapeHtml(parada.cruceInterseccion || parada.cruceVialEnriquecido || '')}" onchange="actualizarCruceParada('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Cruce vial" class="bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-400 focus:outline-none">
+                                <input type="text" value="${escapeHtml(parada.municipioParada || ruta.municipio || '')}" onchange="actualizarMunicipioParada('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Municipio" class="bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-[11px] text-cyber-cyan focus:outline-none">
                             </div>
                         </td>
                         <td class="p-2.5 font-mono">
-                            <input type="text" value="${textoHorarios}" onchange="actualizarHorariosTexto('${ruta.nombreRuta}', ${parada.numeroParada}, this.value)" placeholder="Ej: 05:40 AM / 17:40 PM" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-cyber-amber focus:outline-none">
+                            <input type="text" value="${escapeHtml(textoHorarios)}" onchange="actualizarHorariosTexto('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Ej: 05:40 AM / 17:40 PM" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-cyber-amber focus:outline-none">
                         </td>
                         <td class="p-2.5 font-mono">
-                            <input type="text" value="${parada.coordenadasAbordaje || ''}" onchange="actualizarCoordManual('${ruta.nombreRuta}', ${parada.numeroParada}, this.value)" placeholder="Lat, Lng" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-cyber-cyan focus:outline-none">
+                            <input type="text" value="${escapeHtml(parada.coordenadasAbordaje || '')}" onchange="actualizarCoordManual('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Lat, Lng" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-cyber-cyan focus:outline-none">
                         </td>
                         <td class="p-2.5 text-center whitespace-nowrap space-x-1.5">
                             ${botonAuditar}
-                            <button type="button" onclick="guardarParadaIndividualAFirebase('${ruta.nombreRuta}', ${parada.numeroParada})" title="Guardar parada en Firebase" class="btn-audit-press inline-flex items-center justify-center bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-400 px-2.5 py-1.5 rounded-md text-xs font-bold">
+                            <button type="button" onclick="guardarParadaIndividualAFirebase('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada})" title="Guardar parada en Firebase" class="btn-audit-press inline-flex items-center justify-center bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-400 px-2.5 py-1.5 rounded-md text-xs font-bold">
                                 <span>💾</span>
                             </button>
                         </td>`;
@@ -1567,28 +1612,51 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
             }
         }
 
+        // UNIFICADOR Y PURGADOR DE RUTAS VIEJAS EN FIREBASE PARA LA EMPRESA SELECCIONADA
         async function purgarYSanitizarFirebase() {
             const empresaNombre = document.getElementById("empresaValidacionIA").value.trim();
             if (!empresaNombre) return alert("⚠️ Selecciona una empresa en la lista.");
 
-            const confirmar = confirm(`¿Deseas purgar datos corruptos para "${empresaNombre}" en Firebase?`);
+            const confirmar = confirm(`¿Deseas unificar ramas viejas (con guiones/espacios) y sanear las rutas de "${empresaNombre}" hacia su nodo continuo canónico en Firebase?`);
             if (!confirmar) return;
 
             const btn = document.getElementById("btnLimpiarServidor");
             btn.disabled = true;
-            btn.innerHTML = "<span>⏳</span> Purgando...";
+            btn.innerHTML = "<span>⏳</span> Unificando...";
 
-            const empresaKey = sanitizarKey(empresaNombre);
+            const metaEmp = resolverEmpresaCanonica(empresaNombre);
+            const empresaKey = metaEmp.empresaKey;
 
             try {
-                const snap = await get(ref(db, `rutas/${empresaKey}`));
-                if (!snap.exists()) return alert("No hay rutas registradas para esta empresa en el nodo [" + empresaKey + "].");
+                const snapRoot = await get(ref(db, "rutas"));
+                if (!snapRoot.exists()) return alert("No hay rutas registradas en Firebase.");
 
-                const dataRutas = snap.val();
+                const allRutas = snapRoot.val();
+                const dataRutasConsolidada = {};
+                const ramasAEliminar = [];
+
+                Object.entries(allRutas).forEach(([kNodo, nodoVal]) => {
+                    if (!nodoVal || typeof nodoVal !== 'object') return;
+                    if (sanitizarKey(kNodo) === empresaKey) {
+                        const subPool = (nodoVal.rutas && typeof nodoVal.rutas === 'object' && !Array.isArray(nodoVal.rutas))
+                            ? nodoVal.rutas
+                            : nodoVal;
+                        Object.assign(dataRutasConsolidada, subPool);
+                        if (kNodo !== empresaKey) {
+                            ramasAEliminar.push(kNodo);
+                        }
+                    }
+                });
+
+                if (Object.keys(dataRutasConsolidada).length === 0) {
+                    return alert("No hay rutas registradas para esta empresa en el nodo [" + empresaKey + "].");
+                }
+
                 const limpiarTextoPuro = (str) => (!str || typeof str !== 'string') ? "" : str.replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1').replace(/[\[\]\(\)\{\}\<\>\$\*]/g, ' ').replace(/\s+/g, ' ').trim();
                 const rutasSaneadas = {};
 
-                Object.entries(dataRutas).forEach(([idRuta, r]) => {
+                Object.entries(dataRutasConsolidada).forEach(([idRuta, r]) => {
+                    if (!r || typeof r !== 'object') return;
                     const paradasLimpias = (r.paradas || []).map((p, idx) => {
                         let coordsValidadas = "";
                         if (p.coordenadasAbordaje && typeof p.coordenadasAbordaje === 'string') {
@@ -1619,7 +1687,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                         ...r,
                         idRuta: idRuta,
                         nombreRuta: limpiarTextoPuro(r.nombreRuta || idRuta),
-                        empresaDestino: empresaNombre,
+                        empresaDestino: metaEmp.nombreComercial,
                         empresaKey: empresaKey,
                         municipio: limpiarTextoPuro(r.municipio || "General"),
                         estado: limpiarTextoPuro(r.estado || "Nuevo León"),
@@ -1629,14 +1697,20 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                     };
                 });
 
-                await set(ref(db, `rutas/${empresaKey}`), rutasSaneadas);
-                alert("✅ Servidor purgado exitosamente bajo el nodo [" + empresaKey + "].");
+                const updatesBatch = {};
+                updatesBatch[`rutas/${empresaKey}`] = rutasSaneadas;
+                ramasAEliminar.forEach(ramaVieja => {
+                    updatesBatch[`rutas/${ramaVieja}`] = null;
+                });
+
+                await update(ref(db), updatesBatch);
+                alert(`✅ Servidor unificado y purgado exitosamente bajo el nodo [${empresaKey}]. Ramas viejas eliminadas: ${ramasAEliminar.length}.`);
                 await importarRutasDesdeFirebase();
             } catch (err) {
                 alert("Error: " + err.message);
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = "<span>🧹</span> Purgar Servidor";
+                btn.innerHTML = "<span>🧹</span> Unificar & Purgar";
             }
         }
 
@@ -1672,7 +1746,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
         const fileInput = document.getElementById("fileInput");
         fileInput.addEventListener("change", (e) => {
             if (e.target.files.length) {
-                document.getElementById("fileFeedback").innerHTML = Array.from(e.target.files).map(f => `<div>📄 ${f.name} (${(f.size / (1024 * 1024)).toFixed(2)} MB)</div>`).join('');
+                document.getElementById("fileFeedback").innerHTML = Array.from(e.target.files).map(f => `<div>📄 ${escapeHtml(f.name)} (${(f.size / (1024 * 1024)).toFixed(2)} MB)</div>`).join('');
                 document.getElementById("fileFeedback").classList.remove("hidden");
             }
         });
