@@ -2,8 +2,9 @@
 <html lang="es" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Motor de Transporte - Extracción Masiva & Geocatálogo Maestro</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>M6.1: Motor Logístico Maestro & Geocatálogo | Enterprise ERP</title>
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -13,22 +14,32 @@
                 extend: {
                     colors: {
                         cyber: {
-                            bg: '#0a0d14',
-                            card: '#121824',
-                            cardHover: '#172033',
-                            border: '#1e293b',
+                            bg: '#040814',
+                            card: '#0b1426',
+                            cardAlt: '#0f1f38',
+                            border: 'rgba(56, 189, 248, 0.22)',
                             accent: '#38bdf8',
                             purple: '#a855f7',
                             cyan: '#06b6d4',
                             amber: '#f59e0b',
                             emerald: '#10b981',
-                            rose: '#f43f5e'
+                            rose: '#f43f5e',
+                            orange: '#ea580c'
                         }
+                    },
+                    boxShadow: {
+                        'glow-cyber': '0 0 25px -3px rgba(56, 189, 248, 0.25)',
+                        'glow-amber': '0 0 20px -3px rgba(245, 158, 11, 0.35)',
+                        'glow-emerald': '0 0 20px -3px rgba(16, 185, 129, 0.35)'
                     }
                 }
             }
         }
     </script>
+
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
     <!-- Leaflet CSS & JS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -40,44 +51,83 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
     <style>
-        #mapaPreCommit { min-height: 520px; width: 100%; border-radius: 0.75rem; }
+        * { box-sizing: border-box; }
+        body {
+            background: radial-gradient(circle at 50% 0%, #0d1e3d 0%, #040814 85%);
+            color: #e2e8f0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+        }
+
+        #mapaPreCommit {
+            min-height: 560px;
+            height: 100%;
+            width: 100%;
+            border-radius: 0.85rem;
+            z-index: 1;
+        }
+
+        .glass-panel {
+            background: linear-gradient(135deg, rgba(11, 20, 38, 0.94) 0%, rgba(7, 15, 30, 0.97) 100%);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            backdrop-filter: blur(16px);
+            border-radius: 18px;
+        }
+
         .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: #0a0d14; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #040814; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
 
-        .leaflet-container { 
-            background-color: #f1f5f9 !important; 
+        .leaflet-container {
+            background-color: #f1f5f9 !important;
             font-family: inherit;
         }
 
         .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-            background: rgba(18, 24, 36, 0.95) !important;
-            backdrop-filter: blur(8px);
-            color: #e2e8f0 !important;
-            border: 1px solid rgba(56, 189, 248, 0.4);
-            box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.7);
-            border-radius: 0.75rem;
+            background: rgba(11, 20, 38, 0.97) !important;
+            backdrop-filter: blur(10px);
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            box-shadow: 0 12px 28px -3px rgba(0, 0, 0, 0.8);
+            border-radius: 0.85rem;
+        }
+
+        /* Tooltip permanente en mapa para horarios por parada */
+        .tooltip-horario-parada {
+            background: rgba(6, 16, 30, 0.94) !important;
+            border: 1px solid rgba(56, 189, 248, 0.55) !important;
+            color: #f8fafc !important;
+            border-radius: 8px !important;
+            padding: 3px 7px !important;
+            font-size: 10.5px !important;
+            font-family: ui-monospace, monospace !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65) !important;
+            white-space: nowrap !important;
+        }
+        .tooltip-horario-parada::before {
+            border-top-color: rgba(56, 189, 248, 0.55) !important;
         }
 
         .gps-pin-marker {
             position: relative;
-            cursor: pointer;
-            filter: drop-shadow(0px 3px 5px rgba(0,0,0,0.6));
+            cursor: grab;
+            filter: drop-shadow(0px 4px 6px rgba(0,0,0,0.65));
             transition: transform 0.15s ease-out;
         }
+        .gps-pin-marker:active { cursor: grabbing; }
         .gps-pin-marker:hover {
-            transform: scale(1.2) translateY(-4px);
+            transform: scale(1.18) translateY(-4px);
             z-index: 9999 !important;
         }
         .gps-pin-svg {
-            width: 32px;
-            height: 42px;
+            width: 34px;
+            height: 44px;
             display: block;
         }
         .gps-pin-number {
             position: absolute;
-            top: 6px;
+            top: 7px;
             left: 0;
             right: 0;
             text-align: center;
@@ -85,217 +135,356 @@
             font-weight: 900;
             color: #ffffff;
             font-family: ui-monospace, monospace;
-            text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+            text-shadow: 0 1px 2px rgba(0,0,0,0.9);
             pointer-events: none;
         }
 
         .btn-audit-press {
-            transition: all 0.08s ease-in-out;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            transition: all 0.1s ease-in-out;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
         }
         .btn-audit-press:active {
-            transform: translateY(2px) scale(0.92);
-            box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
+            transform: translateY(2px) scale(0.94);
         }
     </style>
 </head>
-<body class="bg-cyber-bg text-slate-200 font-sans min-h-screen p-3 sm:p-5 md:p-6 space-y-6">
+<body class="p-3 sm:p-5 md:p-6">
 
-    <div class="max-w-7xl mx-auto space-y-6">
-        
-        <!-- HEADER PRINCIPAL -->
-        <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-cyber-border pb-5">
+    <!-- LOADER ZERO-TRUST -->
+    <div id="loaderSeguridadM6" class="flex flex-col items-center justify-center min-h-[80vh] text-center space-y-3">
+        <i class="fas fa-satellite-dish fa-spin text-4xl text-cyber-accent"></i>
+        <p class="text-xs font-mono text-slate-400 uppercase tracking-widest">Autenticando Sesión & Abriendo Bóveda IA...</p>
+    </div>
+
+    <!-- CANDADO RBAC -->
+    <div id="candadoSeguridadM6" class="hidden flex flex-col items-center justify-center min-h-[75vh] text-center p-6 glass-panel max-w-lg mx-auto border-rose-500/40 my-auto">
+        <div class="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/40 flex items-center justify-center text-rose-500 text-3xl mb-4">
+            <i class="fas fa-shield-halved animate-pulse"></i>
+        </div>
+        <h2 class="text-lg font-black text-white uppercase">Acceso Restringido al Motor Logístico</h2>
+        <p id="txtMotivoBloqueoM6" class="text-xs text-rose-300 font-mono mt-2">Validando permisos en M5 Staff...</p>
+        <a href="admin.html" class="mt-5 px-5 py-2.5 bg-cyber-accent text-slate-950 font-black rounded-xl text-xs uppercase font-mono">
+            ← Volver al CoreHub
+        </a>
+    </div>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <div id="contenedorPrincipalM6" class="hidden max-w-[1440px] mx-auto space-y-5">
+
+        <!-- HEADER EJECUTIVO -->
+        <header class="glass-panel p-4 sm:p-5 border-t-2 border-t-cyber-accent flex flex-col xl:flex-row xl:items-center justify-between gap-4 shadow-2xl">
             <div>
-                <h1 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                    <span class="text-cyber-accent">⚡</span> Motor Logístico de Transporte <span class="text-xs bg-cyber-accent/20 text-cyber-accent px-2 py-0.5 rounded border border-cyber-accent/40 font-mono">v14.2 KML-Sync</span>
+                <div class="flex items-center gap-2 flex-wrap mb-1">
+                    <span class="bg-cyber-accent/15 text-cyber-accent text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-cyber-accent/30">
+                        <i class="fas fa-route me-1"></i> M6.1 • Motor Logístico Maestro v15.0
+                    </span>
+                    <span id="badgeBovedaEstado" class="bg-amber-500/15 text-amber-300 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-amber-500/30 flex items-center gap-1.5">
+                        <i class="fas fa-vault"></i> Bóveda IA: Verificando...
+                    </span>
+                    <span id="badgeOperadorM6" class="bg-slate-900 text-cyan-300 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-cyan-500/25">
+                        Operador: --
+                    </span>
+                </div>
+                <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight">
+                    Extracción Multimodal, Proyección Horaria & Ruteo Vial OSRM
                 </h1>
-                <p class="text-xs text-slate-400 mt-1">Extracción masiva multi-archivo, ruteo vial continuo OSRM y persistencia canónica en Firebase.</p>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    Sincronización canónica con <code class="text-cyber-cyan">rutas/{empresaKey}</code>, pins arrastrables y geocatálogo maestro.
+                </p>
             </div>
+
             <div class="flex items-center gap-2 flex-wrap">
-                <a href="m6_extractor_coordenadas.html" class="bg-cyber-cyan/20 hover:bg-cyber-cyan/30 text-cyber-cyan border border-cyber-cyan/40 font-mono text-xs px-3.5 py-2 rounded-xl flex items-center gap-2 transition-all shadow-sm">
-                    <span>🛰️</span> Cosecha INEGI / KML
-                </a>
-                <a href="m6_transporte.html" class="bg-cyber-card hover:bg-slate-800 text-slate-300 border border-cyber-border font-mono text-xs px-3.5 py-2 rounded-xl flex items-center gap-2 transition-all">
-                    <span>←</span> Volver a M6 Logística
-                </a>
-                
-                <button onclick="ejecutarSanitizacionMotor()" title="Limpiar memoria local de ruteo" class="bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 border border-rose-500/40 font-mono text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-sm font-bold">
-                    <span>🧹</span> Limpiar Memoria
+                <!-- Botón Cofre Bóveda API Key -->
+                <button type="button" onclick="abrirModalBovedaKey()" class="bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-mono font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-2 transition shadow-sm">
+                    <i class="fas fa-key"></i> Cofre API Key
                 </button>
 
-                <span id="badgeRutasCount" class="bg-cyber-purple/20 border border-cyber-purple/40 text-cyber-purple text-xs font-bold px-3 py-1.5 rounded-lg">
+                <a href="m6_extractor_coordenadas.html" class="bg-cyber-cyan/15 hover:bg-cyber-cyan/30 text-cyber-cyan border border-cyber-cyan/40 font-mono text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                    <i class="fas fa-satellite"></i> INEGI / KML
+                </a>
+
+                <a href="m6_transporte.html" class="bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 font-mono text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                    <i class="fas fa-bus"></i> M6 Logística
+                </a>
+
+                <button type="button" onclick="ejecutarSanitizacionMotor()" title="Limpiar caché de sesión y reiniciar mapa" class="bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-mono text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 transition font-bold">
+                    <i class="fas fa-broom"></i> Limpiar
+                </button>
+
+                <span id="badgeRutasCount" class="bg-cyber-purple/20 border border-cyber-purple/40 text-purple-300 text-xs font-mono font-bold px-3 py-2 rounded-xl">
                     0 Rutas
                 </span>
-                <span id="badgeDistanciaTotal" class="bg-cyber-cyan/20 border border-cyber-cyan/40 text-cyber-cyan text-xs font-bold px-3 py-1.5 rounded-lg font-mono">
+                <span id="badgeDistanciaTotal" class="bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-bold px-3 py-2 rounded-xl">
                     0.0 Km Asfalto
                 </span>
             </div>
         </header>
 
-        <!-- SECCIÓN SUPERIOR: CONFIGURACIÓN / IMPORTADOR + MAPA CLARO -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            
-            <!-- PANEL DE EXTRACCIÓN E IMPORTACIÓN -->
-            <div class="lg:col-span-4 bg-cyber-card border border-cyber-border rounded-xl p-5 space-y-4 flex flex-col justify-between">
-                <div class="space-y-3">
-                    <div class="flex justify-between items-center">
-                        <h2 class="text-xs font-bold text-cyber-accent uppercase tracking-wider flex items-center gap-2">
-                            <span>⚙️</span> Ingesta Masiva de Datos
+        <!-- BARRA DE ESTADO / NOTIFICACIONES NO BLOQUEANTES -->
+        <div id="bannerNotificacionM6" class="hidden glass-panel px-4 py-3 border-l-4 border-l-cyber-cyan flex items-center justify-between gap-3 text-xs font-mono">
+            <div class="flex items-center gap-2.5">
+                <i id="iconoBannerM6" class="fas fa-circle-info text-cyber-cyan text-base"></i>
+                <span id="textoBannerM6" class="text-slate-100 font-semibold">Listo para operar.</span>
+            </div>
+            <button type="button" onclick="ocultarBannerM6()" class="text-slate-400 hover:text-white font-bold">&times;</button>
+        </div>
+
+        <!-- SECCIÓN SUPERIOR: PANEL DE INGESTA + MAPA INTERACTIVO -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+            <!-- COLUMNA IZQUIERDA: INGESTA MULTIMODAL & TEXTO (4 cols) -->
+            <div class="lg:col-span-4 glass-panel p-5 flex flex-col justify-between space-y-4 border-t-2 border-t-cyber-purple">
+                <div class="space-y-3.5">
+                    <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                        <h2 class="text-xs font-black text-cyber-accent uppercase tracking-wider flex items-center gap-2">
+                            <i class="fas fa-microchip"></i> 1. Ingesta & Extracción IA
                         </h2>
-                        <span class="text-[10px] text-cyber-cyan font-mono" id="lblEstadoCache">Caché: Activo</span>
+                        <span class="text-[10px] text-emerald-400 font-mono font-bold" id="lblEstadoCache">Caché: Listo</span>
                     </div>
 
+                    <!-- EMPRESA DESTINO -->
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Empresa Operativa</label>
+                        <label class="block text-[11px] font-mono font-bold text-slate-300 uppercase mb-1">
+                            Empresa Cliente (Nodo Canónico) *
+                        </label>
                         <div class="flex gap-2">
-                            <select id="empresaValidacionIA" class="flex-1 bg-cyber-bg border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyber-accent font-semibold">
+                            <select id="empresaValidacionIA" class="flex-1 bg-[#06101e] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyber-accent font-bold">
                                 <option value="">-- Cargando Empresas... --</option>
                             </select>
-                            <button onclick="importarRutasDesdeFirebase()" title="Descargar rutas existentes de esta empresa desde Firebase" class="bg-slate-800 hover:bg-slate-700 text-cyber-cyan border border-cyber-border px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0">
-                                <span>📥</span> Cargar
+                            <button type="button" onclick="importarRutasDesdeFirebase()" title="Descargar rutas guardadas de esta empresa" class="bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-500/40 px-3 py-2 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5 shrink-0">
+                                <i class="fas fa-cloud-arrow-down"></i> Cargar
                             </button>
                         </div>
                     </div>
 
-                    <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Gemini API Key (Para Manifiestos y Croquis)</label>
-                        <input type="password" id="apiKeyGemini" placeholder="AIzaSy..." class="w-full bg-cyber-bg border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyber-accent font-mono">
+                    <!-- ENTIDAD FEDERATIVA -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[10.5px] font-mono font-bold text-slate-400 uppercase mb-1">
+                                Estado / Región Base
+                            </label>
+                            <input type="text" id="estadoOperacionInput" value="Nuevo León" placeholder="Ej: Nuevo León" class="w-full bg-[#06101e] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyber-accent">
+                        </div>
+                        <div>
+                            <label class="block text-[10.5px] font-mono font-bold text-slate-400 uppercase mb-1">
+                                Llave Gemini Activa
+                            </label>
+                            <div class="flex items-center gap-1 bg-[#06101e] border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-mono">
+                                <span id="lblKeyMask" class="text-emerald-400 truncate flex-1">Sin llave</span>
+                                <button type="button" onclick="abrirModalBovedaKey()" class="text-amber-400 hover:text-amber-300 font-bold" title="Configurar en Cofre">
+                                    <i class="fas fa-lock"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
-                    <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Entidad Federativa Base (Catálogo)</label>
-                        <input type="text" id="estadoOperacionInput" value="Nuevo León" placeholder="Ej: Nuevo León, Chiapas, Coahuila" class="w-full bg-cyber-bg border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyber-accent">
+                    <!-- SELECTOR DE MODO DE INGESTA: ARCHIVOS VS PEGADO DIRECTO -->
+                    <div class="bg-[#06101e] p-1 rounded-xl border border-slate-800 grid grid-cols-2 gap-1 text-[11px] font-mono font-bold">
+                        <button type="button" id="tabIngestaArchivos" onclick="cambiarTabIngesta('ARCHIVOS')" class="py-1.5 rounded-lg bg-cyber-accent text-slate-950 transition">
+                            <i class="fas fa-file-arrow-up me-1"></i> Archivos (KML/PDF/Img)
+                        </button>
+                        <button type="button" id="tabIngestaTexto" onclick="cambiarTabIngesta('TEXTO')" class="py-1.5 rounded-lg text-slate-400 hover:text-white transition">
+                            <i class="fas fa-paste me-1"></i> Pegar Texto / WhatsApp
+                        </button>
                     </div>
 
-                    <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Archivos KML, KMZ, PDF, Imágenes o TXT (Hasta 20MB)</label>
-                        <div id="dropZone" class="border-2 border-dashed border-slate-700 hover:border-cyber-accent rounded-lg p-3 text-center cursor-pointer bg-cyber-bg/50 transition-colors">
-                            <span class="text-xl">📁</span>
-                            <p class="text-[11px] text-slate-400">Arrastra archivos o haz clic aquí</p>
-                            <span class="text-[9px] text-emerald-400 font-mono block mt-0.5 font-bold">Compresión inteligente >5MB activada</span>
+                    <!-- PANEL A: ARCHIVOS -->
+                    <div id="panelIngestaArchivos">
+                        <div id="dropZone" class="border-2 border-dashed border-slate-700 hover:border-cyber-accent rounded-xl p-4 text-center cursor-pointer bg-[#06101e]/70 transition-all">
+                            <i class="fas fa-cloud-upload-alt text-2xl text-cyber-accent mb-1"></i>
+                            <p class="text-xs text-slate-300 font-semibold">Arrastra KML, KMZ, PDF, DOCX, PNG o JPG</p>
+                            <span class="text-[10px] text-emerald-400 font-mono block mt-0.5">Extracción directa KML/KMZ + Visión IA Multimodal</span>
                             <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg,.txt,.docx,.kmz,.kml" multiple class="hidden">
                         </div>
-                        <div id="fileFeedback" class="mt-1 text-[10px] text-cyber-cyan font-mono max-h-16 overflow-y-auto hidden"></div>
+                        <div id="fileFeedback" class="mt-2 text-[11px] text-cyber-cyan font-mono max-h-20 overflow-y-auto hidden space-y-0.5 bg-[#06101e] p-2 rounded-lg border border-slate-800"></div>
+                    </div>
+
+                    <!-- PANEL B: TEXTO DIRECTO / WHATSAPP -->
+                    <div id="panelIngestaTexto" class="hidden space-y-1.5">
+                        <label class="block text-[10.5px] font-mono text-amber-300 font-bold">
+                            Pega aquí el itinerario de paradas y horarios (WhatsApp, Excel o correo):
+                        </label>
+                        <textarea id="txtItinerarioCrudo" rows="5" placeholder="Ej:
+RUTA JUÁREZ - APODACA
+1. Oxxo Villas de San Juan - Día 05:10 / Noche 17:10
+2. Av. Arturo B. de la Garza y Eloy Cavazos - Día 05:22 / Noche 17:22
+3. Planta Ju Young - Día 06:30 / Noche 18:30" class="w-full bg-[#06101e] border border-slate-700 rounded-xl p-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyber-accent"></textarea>
                     </div>
                 </div>
 
-                <!-- ACCIONES DE EXTRACCIÓN Y GEOCODIFICACIÓN -->
-                <div class="space-y-2 pt-2 border-t border-cyber-border">
-                    <button id="btnPaso1Extraer" onclick="ejecutarPaso1Extraccion()" class="w-full bg-cyber-accent hover:bg-sky-400 text-slate-950 font-bold py-2.5 px-4 rounded-lg text-xs transition-all flex items-center justify-center gap-2 shadow-lg shadow-cyber-accent/10">
-                        <span>🧠</span> Procesar Lote de Archivos
+                <!-- BOTONES DE ACCIÓN DEL MOTOR -->
+                <div class="space-y-2 pt-3 border-t border-slate-800">
+                    <button type="button" id="btnPaso1Extraer" onclick="ejecutarPaso1Extraccion()" class="w-full bg-gradient-to-r from-sky-500 to-cyan-400 hover:from-sky-400 hover:to-cyan-300 text-slate-950 font-black py-2.5 px-4 rounded-xl text-xs uppercase font-mono transition-all flex items-center justify-center gap-2 shadow-glow-cyber">
+                        <i class="fas fa-brain"></i> Extraer & Proyectar Paradas
                     </button>
 
-                    <button id="btnPaso2GeolocalizarTodos" onclick="ejecutarPaso2GeolocalizarTodas()" class="w-full bg-cyber-purple/20 hover:bg-cyber-purple/30 text-cyber-purple border border-cyber-purple/40 font-bold py-2.5 px-4 rounded-lg text-xs transition-all flex items-center justify-center gap-2">
-                        <span>🗺️</span> Geocodificar Lote (Línea por Línea)
+                    <button type="button" id="btnPaso2GeolocalizarTodos" onclick="ejecutarPaso2GeolocalizarTodas()" class="w-full bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/40 font-bold py-2.5 px-4 rounded-xl text-xs font-mono transition-all flex items-center justify-center gap-2">
+                        <i class="fas fa-map-location-dot"></i> Geocodificar Paradas sin GPS
                     </button>
-                    <div id="progresoGeocodificacion" class="hidden text-center text-[11px] font-mono text-cyber-cyan font-bold py-1.5 px-2 bg-slate-900/80 rounded border border-cyber-cyan/30"></div>
+
+                    <div id="progresoGeocodificacion" class="hidden text-center text-[11px] font-mono text-cyan-300 font-bold py-2 px-2.5 bg-[#06101e] rounded-xl border border-cyan-500/40 animate-pulse"></div>
                 </div>
             </div>
 
-            <!-- MAPA CLARO Y BUSCADOR UNIVERSAL -->
-            <div class="lg:col-span-8 bg-cyber-card border border-cyber-border rounded-xl p-5 space-y-3 flex flex-col">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <h2 class="text-xs font-bold text-cyber-amber uppercase tracking-wider flex items-center gap-2">
-                        <span>🛣️</span> Trazado Vial Continuo (OSRM / Curvatura Real)
-                    </h2>
-                    <div id="metricasRutaActiva" class="text-xs font-mono text-slate-300 flex items-center gap-3">
-                        <span class="text-cyber-cyan">📍 Distancia: <b id="lblDistanciaKm">0.0</b> km</span>
-                        <span class="text-cyber-emerald">⏱️ Tiempo: <b id="lblTiempoMin">0</b> min</span>
+            <!-- COLUMNA DERECHA: MAPA INTERACTIVO PARADA POR PARADA CON HORARIOS (8 cols) -->
+            <div class="lg:col-span-8 glass-panel p-4 sm:p-5 flex flex-col space-y-3 border-t-2 border-t-amber-500">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="text-xs font-black text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fas fa-map-marked-alt"></i> 2. Proyección Geoespacial & Horarios
+                        </h2>
+                        <button type="button" id="btnToggleEtiquetasMapa" onclick="toggleEtiquetasHorariosMapa()" class="bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-500/40 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition flex items-center gap-1.5">
+                            <i class="fas fa-tags"></i> <span id="lblToggleEtiquetas">Mostrar Horarios en Mapa</span>
+                        </button>
+                        <button type="button" id="btnSimularCobertura" onclick="cruzarCoberturaCandidatosEnMapa()" class="bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/40 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition flex items-center gap-1.5">
+                            <i class="fas fa-users-viewfinder"></i> <span id="lblBtnCobertura">Cruzar Candidatos (5km)</span>
+                        </button>
+                    </div>
+
+                    <div id="metricasRutaActiva" class="text-xs font-mono text-slate-300 flex items-center gap-3 bg-[#06101e] px-3 py-1 rounded-lg border border-slate-800">
+                        <span class="text-cyan-400"><i class="fas fa-road me-1"></i><b id="lblDistanciaKm">0.0</b> km</span>
+                        <span class="text-emerald-400"><i class="fas fa-clock me-1"></i><b id="lblTiempoMin">0</b> min</span>
                     </div>
                 </div>
 
+                <!-- BUSCADOR UNIVERSAL EN MAPA -->
                 <div class="flex gap-2">
-                    <input type="text" id="inputBusquedaMapaUniversal" 
-                        onkeydown="if(event.key==='Enter') buscarEnMapaUniversal()" 
-                        placeholder="🔍 Buscar: 'Av Sendero y Barragán', '25.6997, -100.3250' o pega dirección..." 
-                        class="flex-1 bg-cyber-bg border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyber-accent font-mono">
-                    <button onclick="buscarEnMapaUniversal()" id="btnBuscarMapaUniversal" class="bg-cyber-cyan hover:bg-cyan-500 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition-all flex items-center gap-1">
-                        <span>🔍</span> Buscar
+                    <input type="text" id="inputBusquedaMapaUniversal"
+                        onkeydown="if(event.key==='Enter') buscarEnMapaUniversal()"
+                        placeholder="🔍 Buscar calle/cruce ('Av Sendero y Barragán'), pegar '25.6997, -100.3250' o haz clic directo en el mapa..."
+                        class="flex-1 bg-[#06101e] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyber-accent font-mono">
+                    <button type="button" onclick="buscarEnMapaUniversal()" id="btnBuscarMapaUniversal" class="bg-cyber-cyan hover:bg-cyan-400 text-slate-950 font-black px-4 py-2 rounded-xl text-xs font-mono transition flex items-center gap-1.5">
+                        <i class="fas fa-magnifying-glass-location"></i> Ubicar
                     </button>
                 </div>
 
-                <div id="mapaPreCommit" class="flex-1 shadow-md"></div>
-            </div>
+                <div class="text-[10.5px] font-mono text-slate-400 flex items-center justify-between flex-wrap gap-1">
+                    <span><i class="fas fa-hand-pointer text-amber-400 me-1"></i> <b>Tip Maestro:</b> Arrastra cualquier pin numerado en el mapa para ajustar su coordenada exacta al parabús.</span>
+                    <span id="lblResumenCobertura" class="text-emerald-400 font-bold hidden"></span>
+                </div>
 
+                <div id="mapaPreCommit" class="flex-1 shadow-inner border border-slate-700"></div>
+            </div>
         </div>
 
-        <!-- SECCIÓN INFERIOR: VISOR JSON + TABLA DE AUDITORÍA -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            
-            <!-- VISOR JSON -->
-            <div class="lg:col-span-4 bg-cyber-card border border-cyber-border rounded-xl p-5 flex flex-col space-y-3">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-xs font-bold text-cyber-purple uppercase tracking-wider flex items-center gap-2">
-                        <span>🤖</span> Estructura JSON Sincronizada
-                    </h2>
-                    <button onclick="copiarJsonAlPortapapeles()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded border border-slate-700 transition-colors">
-                        📋 Copiar
-                    </button>
-                </div>
-                <textarea id="jsonOutputViewer" readonly placeholder="El esquema limpio con su vector trazadoVial se proyectará aquí..." class="w-full h-full min-h-[440px] bg-cyber-bg border border-slate-800 rounded-lg p-3 text-xs font-mono text-emerald-400 custom-scrollbar focus:outline-none resize-none"></textarea>
-            </div>
+        <!-- SECCIÓN INFERIOR: AUDITORÍA PARADA POR PARADA + JSON CANÓNICO -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-            <!-- TABLA GRANULAR DE PARADAS -->
-            <div class="lg:col-span-8 bg-cyber-card border border-cyber-border rounded-xl p-5 space-y-4">
-                
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-cyber-border pb-3">
-                    <div class="flex items-center gap-3">
-                        <label class="text-xs font-bold text-cyber-cyan uppercase tracking-wider">Ruta Activa:</label>
-                        <select id="filtroRutaActiva" onchange="cambiarRutaActiva(this.value)" class="bg-cyber-bg border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyber-accent font-semibold">
-                            <option value="TODAS">-- Todas las Rutas (Vista Rápida) --</option>
+            <!-- TABLA GRANULAR DE PARADAS (8 cols) -->
+            <div class="lg:col-span-8 glass-panel p-4 sm:p-5 space-y-4 border-t-2 border-t-emerald-500">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <label class="text-xs font-mono font-bold text-cyber-cyan uppercase">Ruta Activa:</label>
+                        <select id="filtroRutaActiva" onchange="cambiarRutaActiva(this.value)" class="bg-[#06101e] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyber-accent font-bold">
+                            <option value="TODAS">-- Todas las Rutas (Vista Consolidada) --</option>
                         </select>
+                        <button type="button" onclick="agregarParadaManual()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 px-2.5 py-1.5 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1">
+                            <i class="fas fa-plus"></i> Parada
+                        </button>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
-                        <button id="btnTrazarAsfalto" onclick="toggleTrazadoAsfalto()" class="bg-cyber-amber/20 hover:bg-cyber-amber/40 text-cyber-amber border border-cyber-amber/40 px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm">
-                            <span>🛣️</span> <span id="lblBtnTrazarAsfalto">Trazar Asfalto (OSRM)</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="btnTrazarAsfalto" onclick="toggleTrazadoAsfalto()" class="bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5">
+                            <i class="fas fa-route"></i> <span id="lblBtnTrazarAsfalto">Trazar Asfalto (OSRM)</span>
                         </button>
-                        <button id="btnPaso2RutaActual" onclick="geolocalizarRutaSeleccionada()" class="bg-cyber-purple/20 hover:bg-cyber-purple/40 text-cyber-purple border border-cyber-purple/40 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all">
-                            🗺️ Geocodificar Bloque
+                        <button type="button" id="btnSubirRutaActual" onclick="inyectarRutaSeleccionadaAFirebase()" class="bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-500/40 px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5">
+                            <i class="fas fa-upload"></i> Subir Ruta
                         </button>
-                        <button id="btnSubirRutaActual" onclick="inyectarRutaSeleccionadaAFirebase()" class="bg-cyber-cyan/20 hover:bg-cyber-cyan/40 text-cyber-cyan border border-cyber-cyan/40 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all">
-                            💾 Subir Bloque
+                        <button type="button" id="btnSubirTodo" onclick="inyectarTodoAFirebase()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-mono font-black transition flex items-center gap-1.5 shadow-glow-emerald">
+                            <i class="fas fa-bolt"></i> Subir Todas
                         </button>
-                        <button id="btnSubirTodo" onclick="inyectarTodoAFirebase()" class="bg-cyber-emerald/20 hover:bg-cyber-emerald/40 text-cyber-emerald border border-cyber-emerald/40 px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
-                            ⚡ Subir Todas
-                        </button>
-                        <button id="btnLimpiarServidor" onclick="purgarYSanitizarFirebase()" title="Escanear, unificar claves viejas y esterilizar rutas en Firebase para esta empresa" class="bg-cyber-rose/20 hover:bg-cyber-rose/40 text-cyber-rose border border-cyber-rose/40 px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1">
-                            <span>🧹</span> Unificar & Purgar
+                        <button type="button" id="btnLimpiarServidor" onclick="purgarYSanitizarFirebase()" title="Unificar claves viejas y sanear rutas de esta empresa en Firebase" class="bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/40 px-2.5 py-1.5 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1">
+                            <i class="fas fa-wand-sparkles"></i> Unificar
                         </button>
                     </div>
                 </div>
 
-                <div class="overflow-x-auto custom-scrollbar max-h-[400px]">
+                <div class="overflow-x-auto custom-scrollbar max-h-[460px] rounded-xl border border-slate-800">
                     <table class="w-full text-left border-collapse text-xs">
-                        <thead class="bg-cyber-bg sticky top-0 border-b border-cyber-border text-slate-400 z-10">
+                        <thead class="bg-[#06101e] sticky top-0 border-b border-slate-800 text-slate-400 font-mono uppercase text-[11px] z-10">
                             <tr>
-                                <th class="p-2.5"># & Ruta</th>
-                                <th class="p-2.5">Referencia & Cruce</th>
-                                <th class="p-2.5">Horarios (Dual)</th>
-                                <th class="p-2.5">Coordenadas (Lat, Lng)</th>
-                                <th class="p-2.5 text-center">Auditar & Guardar</th>
+                                <th class="p-2.5">Orden & Ruta</th>
+                                <th class="p-2.5">Parada / Cruce / Municipio</th>
+                                <th class="p-2.5">Horarios (Turnos)</th>
+                                <th class="p-2.5">Coordenadas GPS</th>
+                                <th class="p-2.5 text-center">Acciones</th>
                             </tr>
                         </thead>
-                        <tbody id="tablaResultadosPreCommit" class="divide-y divide-cyber-border/40 font-sans">
+                        <tbody id="tablaResultadosPreCommit" class="divide-y divide-slate-800/70 font-sans">
                             <tr>
                                 <td colspan="5" class="p-8 text-center text-slate-500 font-mono">
-                                    Carga archivos para procesar rutas automáticamente.
+                                    Selecciona una empresa y carga archivos, pega un itinerario o descarga rutas desde Firebase.
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-
             </div>
 
+            <!-- VISOR JSON CANÓNICO (4 cols) -->
+            <div class="lg:col-span-4 glass-panel p-4 sm:p-5 flex flex-col space-y-3 border-t-2 border-t-cyber-cyan">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <h2 class="text-xs font-black text-cyber-purple uppercase tracking-wider flex items-center gap-2">
+                        <i class="fas fa-code"></i> Esquema JSON Canónico
+                    </h2>
+                    <button type="button" onclick="copiarJsonAlPortapapeles()" class="text-[11px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700 transition">
+                        <i class="fas fa-copy me-1"></i> Copiar JSON
+                    </button>
+                </div>
+                <textarea id="jsonOutputViewer" readonly placeholder="Aquí verás en tiempo real la estructura lista para Firebase (rutas/{empresaKey}/{idRuta})..." class="w-full flex-1 min-h-[420px] bg-[#06101e] border border-slate-800 rounded-xl p-3 text-[11px] font-mono text-emerald-400 custom-scrollbar focus:outline-none resize-none"></textarea>
+            </div>
         </div>
-
     </div>
 
-    <!-- MÓDULO JS PRINCIPAL -->
+    <!-- MODAL COFRE CON LLAVE PARA GEMINI API KEY EN FIREBASE -->
+    <div id="modalBovedaKey" class="hidden fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="glass-panel border-2 border-amber-500/60 max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 text-lg">
+                        <i class="fas fa-vault"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-white uppercase">Cofre Bóveda • Gemini API Key</h3>
+                        <p class="text-[11px] text-slate-400 font-mono">Persistencia centralizada en Firebase</p>
+                    </div>
+                </div>
+                <button type="button" onclick="cerrarModalBovedaKey()" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+
+            <div class="bg-[#06101e] border border-amber-500/25 rounded-xl p-3 text-xs text-slate-300 space-y-1">
+                <p>La llave se almacena en <code class="text-amber-300">configuracion_sistema/boveda_ia/gemini_key</code> para que el motor funcione desde cualquier navegador o PC sin volver a pedirla.</p>
+                <p id="lblMetaBoveda" class="text-[10.5px] font-mono text-cyan-400 pt-1">Estado: Verificando bóveda...</p>
+            </div>
+
+            <div class="space-y-1.5">
+                <label class="block text-xs font-mono font-bold text-amber-300 uppercase">Llave API de Google AI Studio:</label>
+                <div class="flex gap-1.5">
+                    <input type="password" id="inputBovedaGeminiKey" placeholder="AIzaSy..." class="flex-1 bg-[#06101e] border border-amber-500/40 rounded-xl px-3 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-amber-400">
+                    <button type="button" onclick="toggleVisibilidadKeyBoveda()" class="px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs border border-slate-700" title="Mostrar/Ocultar">
+                        <i id="icoOjoKey" class="fas fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="resultadoTestPing" class="hidden p-2.5 rounded-xl text-xs font-mono"></div>
+
+            <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-800">
+                <button type="button" id="btnProbarPingGemini" onclick="probarConexionGeminiBoveda()" class="flex-1 py-2.5 bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-500/40 rounded-xl text-xs font-mono font-bold transition flex items-center justify-center gap-1.5">
+                    <i class="fas fa-plug-circle-check"></i> Probar Llave
+                </button>
+                <button type="button" id="btnGuardarEnBoveda" onclick="guardarKeyEnBovedaFirebase()" class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-mono font-black uppercase transition flex items-center justify-center gap-1.5 shadow-glow-amber">
+                    <i class="fas fa-key"></i> Guardar en Cofre
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FIREBASE SDK V10 MODULAR -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, get, set, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getDatabase, ref, get, set, update, push, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDxgP1YnycCEqkQ2vr3SPkwc9QMhtG8Zqw",
@@ -307,7 +496,8 @@
             appId: "1:592492733212:web:88e8ec243bd53608b6d0d9"
         };
 
-        const app = initializeApp(firebaseConfig);
+        const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+        const auth = getAuth(app);
         const db = getDatabase(app);
 
         const PALETA_COLORES_RUTAS = [
@@ -315,48 +505,322 @@
             '#2563eb', '#db2777', '#ca8a04', '#0d9488', '#9333ea'
         ];
 
+        // Estado Global
+        let usuarioSesion = null;
+        let geminiApiKeyMaestra = "";
+        let modoIngestaActual = "ARCHIVOS"; // 'ARCHIVOS' | 'TEXTO'
         let mapaEmpresasCanonico = {};
         let coleccionRutas = [];
         let rutaSeleccionadaFiltro = "TODAS";
+
+        // Estado Mapa Leaflet
         let mapObj = null;
         let markersGroup = null;
         let polylineGroup = null;
+        let coberturaGroup = null;
         let pinBuscadorManual = null;
         let diccionarioMarcadores = {};
         let asfaltoTrazadoActivo = false;
+        let etiquetasHorariosActivas = false;
+        let coberturaCandidatosActiva = false;
 
-        const cacheRutasOSRM = new Map();
+        // Cachés en RAM
         const cachePuntosCatalogoLocal = new Map();
         const cacheDeduplicacionSesion = new Map();
 
-        // Enlazar funciones al ámbito global
-        window.ejecutarPaso1Extraccion = ejecutarPaso1Extraccion;
-        window.ejecutarPaso2GeolocalizarTodas = ejecutarPaso2GeolocalizarTodas;
-        window.geolocalizarRutaSeleccionada = geolocalizarRutaSeleccionada;
-        window.cambiarRutaActiva = cambiarRutaActiva;
-        window.inyectarRutaSeleccionadaAFirebase = inyectarRutaSeleccionadaAFirebase;
-        window.inyectarTodoAFirebase = inyectarTodoAFirebase;
-        window.copiarJsonAlPortapapeles = copiarJsonAlPortapapeles;
-        window.auditarPuntoEnMapa = auditarPuntoEnMapa;
-        window.actualizarCoordManual = actualizarCoordManual;
-        window.actualizarReferenciaParada = actualizarReferenciaParada;
-        window.actualizarMunicipioParada = actualizarMunicipioParada;
-        window.actualizarCruceParada = actualizarCruceParada;
-        window.actualizarHorariosTexto = actualizarHorariosTexto;
-        window.buscarEnMapaUniversal = buscarEnMapaUniversal;
-        window.asignarCoordenadaBuscadorAParada = asignarCoordenadaBuscadorAParada;
-        window.importarRutasDesdeFirebase = importarRutasDesdeFirebase;
-        window.guardarParadaIndividualAFirebase = guardarParadaIndividualAFirebase;
-        window.purgarYSanitizarFirebase = purgarYSanitizarFirebase;
-        window.ejecutarSanitizacionMotor = ejecutarSanitizacionMotor;
-        window.toggleTrazadoAsfalto = toggleTrazadoAsfalto;
-
-        document.addEventListener("DOMContentLoaded", async () => {
-            inicializarMapaLeafletMotor();
-            const savedKey = localStorage.getItem("GEMINI_API_KEY_VACANTES") || localStorage.getItem("GEMINI_API_KEY_M6") || "";
-            if (savedKey) document.getElementById("apiKeyGemini").value = savedKey;
-            await cargarEmpresasDesdeCacheOFirebase();
+        // Exponer funciones al ámbito global
+        Object.assign(window, {
+            abrirModalBovedaKey,
+            cerrarModalBovedaKey,
+            toggleVisibilidadKeyBoveda,
+            probarConexionGeminiBoveda,
+            guardarKeyEnBovedaFirebase,
+            cambiarTabIngesta,
+            ejecutarPaso1Extraccion,
+            ejecutarPaso2GeolocalizarTodas,
+            geolocalizarRutaSeleccionada,
+            cambiarRutaActiva,
+            inyectarRutaSeleccionadaAFirebase,
+            inyectarTodoAFirebase,
+            copiarJsonAlPortapapeles,
+            auditarPuntoEnMapa,
+            actualizarCoordManual,
+            actualizarReferenciaParada,
+            actualizarMunicipioParada,
+            actualizarCruceParada,
+            actualizarHorariosTexto,
+            moverOrdenParada,
+            eliminarParada,
+            agregarParadaManual,
+            buscarEnMapaUniversal,
+            asignarCoordenadaBuscadorAParada,
+            importarRutasDesdeFirebase,
+            guardarParadaIndividualAFirebase,
+            purgarYSanitizarFirebase,
+            ejecutarSanitizacionMotor,
+            toggleTrazadoAsfalto,
+            toggleEtiquetasHorariosMapa,
+            cruzarCoberturaCandidatosEnMapa,
+            ocultarBannerM6
         });
+
+        // =========================================================================
+        // 1. AUTENTICACIÓN & BÓVEDA CENTRALIZADA EN FIREBASE
+        // =========================================================================
+        document.addEventListener("DOMContentLoaded", () => {
+            iniciarAutenticacionYSeguridad();
+        });
+
+        function iniciarAutenticacionYSeguridad() {
+            onAuthStateChanged(auth, async (user) => {
+                if (!user) {
+                    mostrarBloqueoRBAC("Sesión no iniciada. Por favor ingresa por acceso.html.");
+                    return;
+                }
+
+                try {
+                    const snapUser = await get(ref(db, `usuarios_reclutadores/${user.uid}`));
+                    if (!snapUser.exists()) {
+                        mostrarBloqueoRBAC("Perfil no registrado en M5 Staff.");
+                        return;
+                    }
+
+                    const u = snapUser.val();
+                    if (u.estatus !== "Activo") {
+                        mostrarBloqueoRBAC("Tu usuario se encuentra inactivo.");
+                        return;
+                    }
+
+                    const nivel = parseInt(u.nivel, 10) || 1;
+                    const rolTxt = (u.nombreRol || u.rol || "").toLowerCase();
+                    const autorizado = nivel >= 3 || rolTxt.includes("director") || rolTxt.includes("master") || rolTxt.includes("admin");
+
+                    if (!autorizado) {
+                        mostrarBloqueoRBAC(`Tu nivel (${nivel}) no tiene privilegios de configuración logística.`);
+                        return;
+                    }
+
+                    usuarioSesion = {
+                        uid: user.uid,
+                        nombre: u.nombre || user.email,
+                        rol: u.nombreRol || u.rol || "Administrador",
+                        nivel: nivel
+                    };
+
+                    document.getElementById("loaderSeguridadM6").classList.add("hidden");
+                    document.getElementById("candadoSeguridadM6").classList.add("hidden");
+                    document.getElementById("contenedorPrincipalM6").classList.remove("hidden");
+                    document.getElementById("badgeOperadorM6").innerHTML = `<i class="fas fa-user-shield me-1"></i> ${escapeHtml(usuarioSesion.nombre)} (N${nivel})`;
+
+                    inicializarMapaLeafletMotor();
+                    suscribirBovedaApiKey();
+                    await cargarEmpresasDesdeCacheOFirebase();
+
+                } catch (err) {
+                    console.error("Error Auth M6:", err);
+                    mostrarBloqueoRBAC("Error de red verificando credenciales: " + err.message);
+                }
+            });
+        }
+
+        function mostrarBloqueoRBAC(mensaje) {
+            document.getElementById("loaderSeguridadM6").classList.add("hidden");
+            document.getElementById("contenedorPrincipalM6").classList.add("hidden");
+            document.getElementById("txtMotivoBloqueoM6").textContent = "⛔ " + mensaje;
+            document.getElementById("candadoSeguridadM6").classList.remove("hidden");
+        }
+
+        function suscribirBovedaApiKey() {
+            const localFallback = localStorage.getItem("GEMINI_API_KEY_VACANTES") || localStorage.getItem("GEMINI_API_KEY_M6") || "";
+            if (localFallback) {
+                aplicarApiKeyActiva(localFallback, "Caché Local");
+            }
+
+            onValue(ref(db, "configuracion_sistema/boveda_ia"), (snap) => {
+                if (snap.exists() && snap.val().gemini_key) {
+                    const data = snap.val();
+                    const keyDecodificada = decodificarLlaveCofre(data.gemini_key);
+                    if (keyDecodificada) {
+                        localStorage.setItem("GEMINI_API_KEY_M6", keyDecodificada);
+                        localStorage.setItem("GEMINI_API_KEY_VACANTES", keyDecodificada);
+                        aplicarApiKeyActiva(keyDecodificada, "Bóveda Firebase");
+                        const metaLbl = document.getElementById("lblMetaBoveda");
+                        if (metaLbl) {
+                            metaLbl.textContent = `Actualizada por: ${data.actualizadoPor || "Admin"} • ${data.fechaActualizacion ? data.fechaActualizacion.slice(0, 10) : "Sincronizada"}`;
+                        }
+                    }
+                } else if (!geminiApiKeyMaestra) {
+                    document.getElementById("badgeBovedaEstado").className = "bg-rose-500/20 text-rose-300 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-rose-500/40 flex items-center gap-1.5";
+                    document.getElementById("badgeBovedaEstado").innerHTML = `<i class="fas fa-unlock"></i> Cofre Vacío (Configurar Llave)`;
+                }
+            });
+        }
+
+        function codificarLlaveCofre(rawKey) {
+            try {
+                return "BVD1_" + btoa(unescape(encodeURIComponent(rawKey.trim())));
+            } catch (e) {
+                return rawKey.trim();
+            }
+        }
+
+        function decodificarLlaveCofre(storedKey) {
+            if (!storedKey) return "";
+            if (storedKey.startsWith("BVD1_")) {
+                try {
+                    return decodeURIComponent(escape(atob(storedKey.slice(5))));
+                } catch (e) {
+                    return "";
+                }
+            }
+            return storedKey.trim();
+        }
+
+        function aplicarApiKeyActiva(key, origen) {
+            geminiApiKeyMaestra = key.trim();
+            const mask = geminiApiKeyMaestra.length > 10
+                ? `${geminiApiKeyMaestra.slice(0, 6)}••••${geminiApiKeyMaestra.slice(-4)}`
+                : "Configurada";
+
+            document.getElementById("lblKeyMask").textContent = mask;
+            document.getElementById("inputBovedaGeminiKey").value = geminiApiKeyMaestra;
+
+            const badge = document.getElementById("badgeBovedaEstado");
+            badge.className = "bg-emerald-500/15 text-emerald-300 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-emerald-500/35 flex items-center gap-1.5";
+            badge.innerHTML = `<i class="fas fa-lock"></i> Cofre Activo (${origen})`;
+        }
+
+        function abrirModalBovedaKey() {
+            document.getElementById("resultadoTestPing").classList.add("hidden");
+            document.getElementById("modalBovedaKey").classList.remove("hidden");
+        }
+
+        function cerrarModalBovedaKey() {
+            document.getElementById("modalBovedaKey").classList.add("hidden");
+        }
+
+        function toggleVisibilidadKeyBoveda() {
+            const inp = document.getElementById("inputBovedaGeminiKey");
+            const ico = document.getElementById("icoOjoKey");
+            if (inp.type === "password") {
+                inp.type = "text";
+                ico.className = "fas fa-eye-slash";
+            } else {
+                inp.type = "password";
+                ico.className = "fas fa-eye";
+            }
+        }
+
+        async function probarConexionGeminiBoveda() {
+            const key = document.getElementById("inputBovedaGeminiKey").value.trim();
+            const box = document.getElementById("resultadoTestPing");
+            const btn = document.getElementById("btnProbarPingGemini");
+
+            if (!key) {
+                box.className = "p-2.5 rounded-xl text-xs font-mono bg-rose-950/50 border border-rose-500/40 text-rose-300";
+                box.textContent = "⚠️ Ingresa una API Key antes de probar.";
+                box.classList.remove("hidden");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Probando...`;
+
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+                const res = await fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: "Responde únicamente con la palabra: OPERATIVO" }] }]
+                    })
+                });
+
+                if (res.ok) {
+                    box.className = "p-2.5 rounded-xl text-xs font-mono bg-emerald-950/50 border border-emerald-500/40 text-emerald-300";
+                    box.innerHTML = `✅ Conexión exitosa con <b>gemini-2.5-flash</b>. Llave válida y con cuota activa.`;
+                } else {
+                    const errJson = await res.json().catch(() => ({}));
+                    const msg = errJson.error?.message || `HTTP ${res.status}`;
+                    box.className = "p-2.5 rounded-xl text-xs font-mono bg-rose-950/50 border border-rose-500/40 text-rose-300";
+                    box.textContent = `❌ Error API Gemini: ${msg}`;
+                }
+            } catch (e) {
+                box.className = "p-2.5 rounded-xl text-xs font-mono bg-rose-950/50 border border-rose-500/40 text-rose-300";
+                box.textContent = `❌ Error de red: ${e.message}`;
+            } finally {
+                box.classList.remove("hidden");
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fas fa-plug-circle-check"></i> Probar Llave`;
+            }
+        }
+
+        async function guardarKeyEnBovedaFirebase() {
+            const key = document.getElementById("inputBovedaGeminiKey").value.trim();
+            if (!key || !key.startsWith("AIza")) {
+                notificarM6("Ingresa una API Key válida de Google AI Studio (comienza con AIza...).", "error");
+                return;
+            }
+
+            const btn = document.getElementById("btnGuardarEnBoveda");
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Sellando...`;
+
+            try {
+                await set(ref(db, "configuracion_sistema/boveda_ia"), {
+                    gemini_key: codificarLlaveCofre(key),
+                    actualizadoPor: usuarioSesion.nombre,
+                    uidActualizador: usuarioSesion.uid,
+                    fechaActualizacion: new Date().toISOString()
+                });
+
+                await push(ref(db, "modulo_7_logs"), {
+                    modulo: "M6_MOTOR_TRANSPORTE",
+                    evento: "ACTUALIZACION_BOVEDA_GEMINI_KEY",
+                    ejecutadoPor: usuarioSesion.nombre,
+                    uidEjecutor: usuarioSesion.uid,
+                    timestamp: serverTimestamp()
+                });
+
+                aplicarApiKeyActiva(key, "Bóveda Firebase");
+                cerrarModalBovedaKey();
+                notificarM6("🔐 Llave sellada en el Cofre de Firebase y sincronizada en toda tu sesión.", "ok");
+            } catch (err) {
+                notificarM6("Error guardando en bóveda: " + err.message, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fas fa-key"></i> Guardar en Cofre`;
+            }
+        }
+
+        // =========================================================================
+        // 2. UTILIDADES DE INTERFAZ Y SANITIZACIÓN CANÓNICA
+        // =========================================================================
+        function notificarM6(mensaje, tipo = "info") {
+            const banner = document.getElementById("bannerNotificacionM6");
+            const icono = document.getElementById("iconoBannerM6");
+            const texto = document.getElementById("textoBannerM6");
+
+            banner.classList.remove("hidden", "border-l-cyber-cyan", "border-l-emerald-400", "border-l-rose-500", "border-l-amber-400");
+            if (tipo === "ok") {
+                banner.classList.add("border-l-emerald-400");
+                icono.className = "fas fa-circle-check text-emerald-400 text-base";
+            } else if (tipo === "error") {
+                banner.classList.add("border-l-rose-500");
+                icono.className = "fas fa-triangle-exclamation text-rose-400 text-base";
+            } else if (tipo === "warn") {
+                banner.classList.add("border-l-amber-400");
+                icono.className = "fas fa-bolt text-amber-400 text-base";
+            } else {
+                banner.classList.add("border-l-cyber-cyan");
+                icono.className = "fas fa-circle-info text-cyber-cyan text-base";
+            }
+            texto.textContent = mensaje;
+        }
+
+        function ocultarBannerM6() {
+            document.getElementById("bannerNotificacionM6").classList.add("hidden");
+        }
 
         function escapeHtml(str) {
             return String(str ?? '')
@@ -367,32 +831,6 @@
                 .replace(/'/g, '&#39;');
         }
 
-        function inicializarMapaLeafletMotor() {
-            try {
-                mapObj = L.map('mapaPreCommit', {
-                    zoomControl: true,
-                    attributionControl: false
-                }).setView([25.6866, -100.3161], 11);
-
-                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    maxZoom: 19,
-                    attribution: '© OpenStreetMap'
-                }).addTo(mapObj);
-                
-                markersGroup = L.featureGroup().addTo(mapObj);
-                polylineGroup = L.featureGroup().addTo(mapObj);
-
-                mapObj.on('click', function(e) {
-                    const lat = e.latlng.lat.toFixed(6);
-                    const lng = e.latlng.lng.toFixed(6);
-                    colocarPinManualEnMapa(lat, lng, "Punto marcado manualmente en mapa");
-                });
-            } catch (err) {
-                console.error("Error inicializando Leaflet:", err);
-            }
-        }
-
-        // Sanitización canónica continua sin guiones bajos
         function sanitizarKey(str) {
             return (str || "general").toLowerCase().trim()
                 .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -410,6 +848,26 @@
             };
         }
 
+        function cambiarTabIngesta(modo) {
+            modoIngestaActual = modo;
+            const tabArch = document.getElementById("tabIngestaArchivos");
+            const tabTxt = document.getElementById("tabIngestaTexto");
+            const panArch = document.getElementById("panelIngestaArchivos");
+            const panTxt = document.getElementById("panelIngestaTexto");
+
+            if (modo === "ARCHIVOS") {
+                tabArch.className = "py-1.5 rounded-lg bg-cyber-accent text-slate-950 transition";
+                tabTxt.className = "py-1.5 rounded-lg text-slate-400 hover:text-white transition";
+                panArch.classList.remove("hidden");
+                panTxt.classList.add("hidden");
+            } else {
+                tabTxt.className = "py-1.5 rounded-lg bg-amber-500 text-slate-950 transition";
+                tabArch.className = "py-1.5 rounded-lg text-slate-400 hover:text-white transition";
+                panTxt.classList.remove("hidden");
+                panArch.classList.add("hidden");
+            }
+        }
+
         async function cargarEmpresasDesdeCacheOFirebase() {
             try {
                 let dataEmpresas = null;
@@ -417,21 +875,23 @@
 
                 if (cacheEmpresas) {
                     dataEmpresas = JSON.parse(cacheEmpresas);
-                    document.getElementById("lblEstadoCache").textContent = "Caché: Rápido (0ms)";
+                    document.getElementById("lblEstadoCache").textContent = "Caché: Rápido";
                 } else {
                     const snapEmpresas = await get(ref(db, "empresas"));
                     dataEmpresas = snapEmpresas.val() || {};
                     sessionStorage.setItem("cache_m6_empresas", JSON.stringify(dataEmpresas));
-                    document.getElementById("lblEstadoCache").textContent = "Caché: Firebase Sincronizado";
+                    document.getElementById("lblEstadoCache").textContent = "Caché: Firebase Sync";
                 }
 
                 mapaEmpresasCanonico = {};
                 const selectValidacion = document.getElementById("empresaValidacionIA");
                 selectValidacion.innerHTML = '<option value="">-- Selecciona Empresa --</option>';
-                
+
                 const listaOpciones = [];
                 Object.entries(dataEmpresas).forEach(([key, val]) => {
-                    let nombreFinal = typeof val === 'object' && val !== null ? (val.nombreComercial || val.nombre || val.razonSocial || "") : val;
+                    let nombreFinal = typeof val === 'object' && val !== null
+                        ? (val.nombreComercial || val.nombre || val.razonSocial || "")
+                        : val;
                     if (nombreFinal && !nombreFinal.startsWith("-") && !/^[a-z0-9_]{16,}$/i.test(nombreFinal.trim())) {
                         nombreFinal = String(nombreFinal).replace(/_/g, ' ').trim();
                         const keyCanonica = sanitizarKey(key);
@@ -444,7 +904,7 @@
                         }
                     }
                 });
-                
+
                 listaOpciones.sort((a, b) => a.nombreComercial.localeCompare(b.nombreComercial)).forEach(item => {
                     selectValidacion.innerHTML += `<option value="${escapeHtml(item.nombreComercial)}" data-empkey="${escapeHtml(item.empresaKey)}">${escapeHtml(item.nombreComercial)}</option>`;
                 });
@@ -453,283 +913,153 @@
             }
         }
 
-        function generarClavePunto(texto, municipio) {
-            const munLimpio = sanitizarKey(municipio || "general");
-            const refLimpia = sanitizarKey(texto || "punto");
-            return refLimpia + "_" + munLimpio;
+        // =========================================================================
+        // 3. MAPA LEAFLET, PINS ARRASTRABLES Y ETIQUETAS DE HORARIO
+        // =========================================================================
+        function inicializarMapaLeafletMotor() {
+            if (mapObj) return;
+            try {
+                mapObj = L.map('mapaPreCommit', {
+                    zoomControl: true,
+                    attributionControl: false
+                }).setView([25.6866, -100.3161], 11);
+
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '© OpenStreetMap'
+                }).addTo(mapObj);
+
+                markersGroup = L.featureGroup().addTo(mapObj);
+                polylineGroup = L.featureGroup().addTo(mapObj);
+                coberturaGroup = L.featureGroup().addTo(mapObj);
+
+                mapObj.on('click', function (e) {
+                    const lat = e.latlng.lat.toFixed(6);
+                    const lng = e.latlng.lng.toFixed(6);
+                    colocarPinManualEnMapa(lat, lng, "Coordenada marcada con clic en mapa");
+                });
+            } catch (err) {
+                console.error("Error inicializando Leaflet:", err);
+            }
         }
 
         function crearIconoLagrimaGPS(numero, colorHex) {
-            const svgHtml = '<div class="gps-pin-marker">' +
-                '<svg class="gps-pin-svg" viewBox="0 0 384 512" fill="' + colorHex + '" xmlns="http://www.w3.org/2000/svg">' +
-                '<path stroke="#ffffff" stroke-width="20" d="M172.268 501.67C26.97 291.031 0 269.413 0 192 0 85.961 85.961 0 192 0s192 85.961 192 192c0 77.413-26.97 99.031-172.268 309.67-9.535 13.774-29.93 13.773-39.464 0z"/>' +
-                '<circle cx="192" cy="192" r="95" fill="#0f172a" opacity="0.6"/>' +
-                '</svg>' +
-                '<span class="gps-pin-number">' + numero + '</span>' +
-                '</div>';
+            const svgHtml = `
+                <div class="gps-pin-marker">
+                    <svg class="gps-pin-svg" viewBox="0 0 384 512" fill="${colorHex}" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke="#ffffff" stroke-width="22" d="M172.268 501.67C26.97 291.031 0 269.413 0 192 0 85.961 85.961 0 192 0s192 85.961 192 192c0 77.413-26.97 99.031-172.268 309.67-9.535 13.774-29.93 13.773-39.464 0z"/>
+                        <circle cx="192" cy="192" r="95" fill="#0f172a" opacity="0.65"/>
+                    </svg>
+                    <span class="gps-pin-number">${numero}</span>
+                </div>`;
             return L.divIcon({
                 className: 'custom-gps-pin',
                 html: svgHtml,
-                iconSize: [32, 42],
-                iconAnchor: [16, 42],
-                popupAnchor: [0, -40]
+                iconSize: [34, 44],
+                iconAnchor: [17, 44],
+                popupAnchor: [0, -42]
             });
         }
 
-        async function aprenderYGuardarEnGeocatalogo(textoReferencia, municipio, coordenadas, estado) {
-            if (!coordenadas || !coordenadas.includes(",")) return;
-            const partes = coordenadas.split(",");
-            const lat = parseFloat(partes[0].trim());
-            const lng = parseFloat(partes[1].trim());
-            if (isNaN(lat) || isNaN(lng)) return;
+        function toggleEtiquetasHorariosMapa() {
+            etiquetasHorariosActivas = !etiquetasHorariosActivas;
+            const btn = document.getElementById("btnToggleEtiquetasMapa");
+            const lbl = document.getElementById("lblToggleEtiquetas");
 
-            const estadoLimpio = sanitizarKey(estado || document.getElementById("estadoOperacionInput").value || "nuevo_leon");
-            const clave = generarClavePunto(textoReferencia, municipio);
-
-            const payload = {
-                coordenadas: lat.toFixed(6) + ", " + lng.toFixed(6),
-                referenciaOriginal: textoReferencia,
-                municipio: municipio || "General",
-                fuente: "Motor M6 (Aprendizaje)",
-                actualizadoEl: new Date().toISOString()
-            };
-
-            cachePuntosCatalogoLocal.set(estadoLimpio + "_" + clave, payload.coordenadas);
-            cacheDeduplicacionSesion.set(sanitizarKey(textoReferencia) + "_" + sanitizarKey(municipio), payload.coordenadas);
-
-            try {
-                await set(ref(db, "geocodigos_maestros/" + estadoLimpio + "/" + clave), payload);
-            } catch (e) {}
-        }
-
-        function obtenerColorPorRutaIndex(index) {
-            return PALETA_COLORES_RUTAS[index % PALETA_COLORES_RUTAS.length];
-        }
-
-        async function importarRutasDesdeFirebase() {
-            const empresaNombre = document.getElementById("empresaValidacionIA").value.trim();
-            if (!empresaNombre) return alert("⚠️ Selecciona una empresa.");
-
-            const metaEmp = resolverEmpresaCanonica(empresaNombre);
-            const empresaKey = metaEmp.empresaKey;
-
-            try {
-                const snapRoot = await get(ref(db, "rutas"));
-                const allRutas = snapRoot.val() || {};
-                const rutasData = {};
-
-                Object.entries(allRutas).forEach(([kNodo, nodoVal]) => {
-                    if (!nodoVal || typeof nodoVal !== 'object') return;
-                    if (sanitizarKey(kNodo) === empresaKey) {
-                        const subPool = (nodoVal.rutas && typeof nodoVal.rutas === 'object' && !Array.isArray(nodoVal.rutas))
-                            ? nodoVal.rutas
-                            : nodoVal;
-                        Object.assign(rutasData, subPool);
-                    }
-                });
-
-                if (Object.keys(rutasData).length === 0) {
-                    return alert("No se encontraron rutas registradas en el nodo [" + empresaKey + "].");
-                }
-
-                coleccionRutas = [];
-
-                Object.entries(rutasData).forEach(([idR, r]) => {
-                    if (!r || typeof r !== 'object') return;
-                    let paradasNormalizadas = [];
-                    if (Array.isArray(r.paradas) && r.paradas.length > 0) {
-                        paradasNormalizadas = r.paradas.map((p, idx) => ({
-                            numeroParada: p.numeroParada || (idx + 1),
-                            referenciaOriginal: p.referenciaOriginal || p.nombre || "",
-                            cruceVialEnriquecido: p.cruceVialEnriquecido || "",
-                            callePrincipal: p.callePrincipal || "",
-                            cruceInterseccion: p.cruceInterseccion || "",
-                            referenciaComercio: p.referenciaComercio || "",
-                            coloniaFraccionamiento: p.coloniaFraccionamiento || "",
-                            municipioParada: p.municipioParada || r.municipio || "General",
-                            coordenadasAbordaje: p.coordenadasAbordaje || "",
-                            estadoGeocodificacion: p.coordenadasAbordaje ? "Exacta" : "Sin Geocodificar",
-                            horarios: p.horarios || []
-                        }));
-                    } else if (r.puntosAbordaje) {
-                        const puntosArr = r.puntosAbordaje.split(",").map(p => p.trim());
-                        paradasNormalizadas = puntosArr.map((pto, idx) => ({
-                            numeroParada: idx + 1,
-                            referenciaOriginal: pto,
-                            cruceVialEnriquecido: pto,
-                            callePrincipal: pto,
-                            cruceInterseccion: "",
-                            referenciaComercio: "",
-                            coloniaFraccionamiento: "",
-                            municipioParada: r.municipio || "General",
-                            coordenadasAbordaje: (idx === 0) ? (r.coordenadasAbordaje || "") : "",
-                            estadoGeocodificacion: (idx === 0 && r.coordenadasAbordaje) ? "Exacta" : "Sin Geocodificar",
-                            horarios: []
-                        }));
-                    }
-
-                    coleccionRutas.push({
-                        idRuta: idR,
-                        nombreRuta: r.nombreRuta || idR,
-                        empresaDestino: metaEmp.nombreComercial,
-                        empresaKey: empresaKey,
-                        municipio: r.municipio || "General",
-                        estado: r.estado || "Nuevo León",
-                        estadoMunicipio: r.estadoMunicipio || ((r.municipio || 'General') + ', ' + (r.estado || 'Nuevo León')),
-                        puntosAbordaje: r.puntosAbordaje || "",
-                        horarioPaso: r.horarioPaso || "",
-                        coordenadasAbordaje: r.coordenadasAbordaje || "",
-                        distanciaTotalKm: r.distanciaTotalKm || "0.0",
-                        tiempoEstimadoMin: r.tiempoEstimadoMin || 0,
-                        paradas: paradasNormalizadas,
-                        trazadoVial: Array.isArray(r.trazadoVial) ? r.trazadoVial : null
-                    });
-                });
-
-                actualizarSelectRutas();
-                await renderizarTablaYMapa();
-                alert("✅ Se cargaron " + coleccionRutas.length + " rutas de \"" + metaEmp.nombreComercial + "\" (Clave: " + empresaKey + ").");
-            } catch (err) {
-                alert("Error al cargar rutas: " + err.message);
+            if (etiquetasHorariosActivas) {
+                btn.className = "bg-cyan-500 text-slate-950 border border-cyan-300 px-2.5 py-1 rounded-lg text-[11px] font-mono font-black transition flex items-center gap-1.5";
+                lbl.textContent = "Ocultar Horarios en Mapa";
+            } else {
+                btn.className = "bg-cyan-500/20 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-500/40 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition flex items-center gap-1.5";
+                lbl.textContent = "Mostrar Horarios en Mapa";
             }
+            renderizarTablaYMapa(false);
         }
 
-        async function buscarEnMapaUniversal() {
-            const query = document.getElementById("inputBusquedaMapaUniversal").value.trim();
-            const estadoDefecto = document.getElementById("estadoOperacionInput").value.trim() || "Nuevo León";
-            const btn = document.getElementById("btnBuscarMapaUniversal");
+        async function cruzarCoberturaCandidatosEnMapa() {
+            const btn = document.getElementById("btnSimularCobertura");
+            const lbl = document.getElementById("lblBtnCobertura");
+            const resumen = document.getElementById("lblResumenCobertura");
 
-            if (!query) return alert("Ingresa coordenadas o dirección.");
+            if (coberturaCandidatosActiva) {
+                coberturaGroup.clearLayers();
+                coberturaCandidatosActiva = false;
+                resumen.classList.add("hidden");
+                btn.className = "bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/40 px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition flex items-center gap-1.5";
+                lbl.textContent = "Cruzar Candidatos (5km)";
+                return;
+            }
+
+            const empresaNombre = document.getElementById("empresaValidacionIA").value.trim();
+            if (!empresaNombre) {
+                notificarM6("Selecciona una empresa para cruzar su plantilla de candidatos.", "warn");
+                return;
+            }
+
+            const paradasConGps = [];
+            coleccionRutas.forEach(r => {
+                if (rutaSeleccionadaFiltro !== "TODAS" && r.nombreRuta !== rutaSeleccionadaFiltro) return;
+                r.paradas.forEach(p => {
+                    if (p.coordenadasAbordaje && p.coordenadasAbordaje.includes(",")) {
+                        const [lat, lng] = p.coordenadasAbordaje.split(",").map(Number);
+                        if (!isNaN(lat) && !isNaN(lng)) {
+                            paradasConGps.push({ ruta: r.nombreRuta, parada: p, lat, lng });
+                        }
+                    }
+                });
+            });
+
+            if (paradasConGps.length === 0) {
+                notificarM6("Primero proyecta paradas con coordenadas GPS en el mapa.", "warn");
+                return;
+            }
 
             btn.disabled = true;
-            btn.innerHTML = "<span>⏳</span> Buscando...";
+            lbl.textContent = "Analizando...";
+            coberturaGroup.clearLayers();
 
             try {
-                const partes = query.split(",");
-                if (partes.length === 2 && !isNaN(parseFloat(partes[0])) && !isNaN(parseFloat(partes[1]))) {
-                    colocarPinManualEnMapa(parseFloat(partes[0]).toFixed(6), parseFloat(partes[1]).toFixed(6), "Coordenadas directas");
-                    return;
-                }
+                // Dibujar anillos de cobertura de 5 km (radio caminable/bici) alrededor de cada parada
+                paradasConGps.forEach(item => {
+                    L.circle([item.lat, item.lng], {
+                        radius: 1500, // Radio inmediato 1.5 km
+                        color: '#10b981',
+                        weight: 1,
+                        fillColor: '#10b981',
+                        fillOpacity: 0.08
+                    }).addTo(coberturaGroup);
+                });
 
-                const url = "https://nominatim.openstreetmap.org/search?format=json&q=" + encodeURIComponent(query + ", " + estadoDefecto + ", Mexico") + "&countrycodes=mx&limit=1";
-                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-                const data = await res.json();
-                if (data && data.length > 0) {
-                    colocarPinManualEnMapa(parseFloat(data[0].lat).toFixed(6), parseFloat(data[0].lon).toFixed(6), data[0].display_name);
-                } else {
-                    alert("No se encontró ubicación exacta.");
-                }
-            } catch (err) {
-                alert("Error: " + err.message);
+                const snapPost = await get(ref(db, "postulantes"));
+                const postulantes = snapPost.val() || {};
+                const empKey = resolverEmpresaCanonica(empresaNombre).empresaKey;
+
+                let totalEmpresa = 0;
+                let cubiertos = 0;
+
+                Object.values(postulantes).forEach(cand => {
+                    if (!cand) return;
+                    const cEmp = sanitizarKey(cand.empresaId || cand.empresa || "");
+                    if (cEmp !== empKey) return;
+                    totalEmpresa++;
+                    if (cand.ruta && cand.ruta !== "SIN_RUTA") cubiertos++;
+                });
+
+                coberturaCandidatosActiva = true;
+                btn.className = "bg-emerald-500 text-slate-950 border border-emerald-300 px-2.5 py-1 rounded-lg text-[11px] font-mono font-black transition flex items-center gap-1.5";
+                lbl.textContent = "Ocultar Cobertura";
+                resumen.textContent = `Radio 1.5km activo • Candidatos en ${empresaNombre}: ${totalEmpresa} (${cubiertos} con ruta asignada)`;
+                resumen.classList.remove("hidden");
+                notificarM6(`Anillos de cobertura proyectados sobre ${paradasConGps.length} paradas activas.`, "ok");
+            } catch (e) {
+                notificarM6("Error cruzando cobertura: " + e.message, "error");
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = "<span>🔍</span> Buscar";
             }
-        }
-
-        function colocarPinManualEnMapa(lat, lng, descripcion) {
-            if (pinBuscadorManual && mapObj.hasLayer(pinBuscadorManual)) {
-                mapObj.removeLayer(pinBuscadorManual);
-            }
-
-            mapObj.flyTo([lat, lng], 17, { duration: 1.0 });
-
-            let opcionesSelect = "";
-            coleccionRutas.forEach(r => {
-                r.paradas.forEach(p => {
-                    opcionesSelect += '<option value="' + escapeHtml(r.nombreRuta) + '||' + p.numeroParada + '">' + escapeHtml(r.nombreRuta) + ' - #' + p.numeroParada + ' (' + escapeHtml(p.referenciaOriginal) + ')</option>';
-                });
-            });
-
-            pinBuscadorManual = L.marker([lat, lng], { 
-                icon: crearIconoLagrimaGPS("🎯", "#f43f5e"),
-                draggable: true 
-            }).addTo(mapObj);
-            
-            let htmlAsignacion = '';
-            if (coleccionRutas.length > 0) {
-                htmlAsignacion = '<div class="pt-2 border-t border-slate-700 space-y-1">' +
-                    '<label class="block text-[10px] text-slate-400 font-semibold uppercase">Asignar a parada:</label>' +
-                    '<select id="selectParadaAsignar" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white focus:outline-none">' +
-                    opcionesSelect +
-                    '</select>' +
-                    '<button onclick="asignarCoordenadaBuscadorAParada(\'' + lat + '\', \'' + lng + '\')" class="w-full bg-cyber-emerald hover:bg-emerald-400 text-slate-950 font-bold py-1 px-2 rounded text-xs mt-1 transition-all">' +
-                    '✅ Asignar Coordenada' +
-                    '</button>' +
-                    '</div>';
-            }
-
-            pinBuscadorManual.bindPopup(
-                '<div class="font-sans text-xs space-y-1.5 p-1" style="min-width: 220px;">' +
-                '<b class="text-cyber-rose font-bold">🎯 Punto Localizado</b>' +
-                '<p class="text-slate-300 text-[11px] leading-tight">' + escapeHtml(descripcion) + '</p>' +
-                '<div class="font-mono text-emerald-400 font-bold bg-slate-900 px-2 py-1 rounded text-center">' + lat + ', ' + lng + '</div>' +
-                htmlAsignacion +
-                '</div>'
-            ).openPopup();
-        }
-
-        function asignarCoordenadaBuscadorAParada(lat, lng) {
-            const select = document.getElementById("selectParadaAsignar");
-            if (!select) return;
-
-            const partes = select.value.split("||");
-            const nombreRuta = partes[0];
-            const numParada = parseInt(partes[1]);
-            actualizarCoordManual(nombreRuta, numParada, lat + ", " + lng);
-            if (pinBuscadorManual) mapObj.removeLayer(pinBuscadorManual);
-            alert("✅ Asignado a Parada #" + numParada + " (" + nombreRuta + ").");
-        }
-
-        function normalizarRutaParaInyeccion(r) {
-            const paradas = r.paradas || [];
-            const listaTexto = paradas.map(p => (p.referenciaOriginal || "").trim()).filter(Boolean).join(", ");
-            const setHorarios = new Set();
-            paradas.forEach(p => (p.horarios || []).forEach(h => { if (h.formatoCivil) setHorarios.add(h.formatoCivil); }));
-
-            const primeraGPS = paradas.find(p => p.coordenadasAbordaje && p.coordenadasAbordaje.includes(","));
-            const mun = r.municipio || "General";
-            const est = r.estado || "Nuevo León";
-            const metaEmp = resolverEmpresaCanonica(r.empresaDestino);
-
-            const rutKeyLimpia = (r.idRuta || r.nombreRuta || "ruta")
-                .toLowerCase().trim()
-                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                .replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
-
-            return {
-                idRuta: rutKeyLimpia,
-                nombreRuta: r.nombreRuta || "Ruta Sin Nombre",
-                empresaDestino: metaEmp.nombreComercial,
-                empresaKey: metaEmp.empresaKey,
-                municipio: mun,
-                estado: est,
-                estadoMunicipio: mun + ", " + est,
-                puntosAbordaje: listaTexto || "Sin paradas definidas",
-                horarioPaso: Array.from(setHorarios).join(" | ") || (r.horarioPaso || "No especificado"),
-                coordenadasAbordaje: primeraGPS ? primeraGPS.coordenadasAbordaje : (r.coordenadasAbordaje || ""),
-                distanciaTotalKm: r.distanciaTotalKm || "0.0",
-                tiempoEstimadoMin: r.tiempoEstimadoMin || 0,
-                paradas: paradas.map((p, idx) => ({
-                    numeroParada: p.numeroParada || (idx + 1),
-                    referenciaOriginal: p.referenciaOriginal || "",
-                    cruceVialEnriquecido: p.cruceVialEnriquecido || "",
-                    callePrincipal: p.callePrincipal || "",
-                    cruceInterseccion: p.cruceInterseccion || "",
-                    referenciaComercio: p.referenciaComercio || "",
-                    coloniaFraccionamiento: p.coloniaFraccionamiento || "",
-                    municipioParada: p.municipioParada || mun,
-                    coordenadasAbordaje: p.coordenadasAbordaje || "",
-                    estadoGeocodificacion: p.estadoGeocodificacion || (p.coordenadasAbordaje ? "Exacta" : "Sin Geocodificar"),
-                    horarios: p.horarios || []
-                })),
-                trazadoVial: Array.isArray(r.trazadoVial) ? r.trazadoVial : null,
-                fechaActualizacion: new Date().toISOString()
-            };
         }
 
         // =========================================================================
-        // PARSER DE HORARIOS MAESTRO HOMOLOGADO (KATCON, SERVILAMINA Y TECONNEX)
+        // 4. PARSER DE HORARIOS Y ARCHIVOS KML/KMZ + GEMINI MULTIMODAL
         // =========================================================================
         function parsearHorariosDesdeDescripcion(descTexto) {
             if (!descTexto) return [];
@@ -758,19 +1088,8 @@
                 }).filter(Boolean);
             }
 
-            const matchUnico = limpio.match(/^(.+?):\s*(\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?)$/);
-            if (matchUnico) {
-                const etiqueta = matchUnico[1].trim();
-                const horaPaso = matchUnico[2].trim();
-                return [{
-                    etiquetaTurno: etiqueta,
-                    formatoCivil: `${etiqueta}: ${horaPaso}`,
-                    formatoMilitar: horaPaso.replace(/\s*[AaPp][Mm]/i, '').trim()
-                }];
-            }
-
             const listaHorarios = [];
-            const regexTurnos = /(T\d+|Día|Noche|Tarde(?:\s*12h)?|Turno\s*\d+)?\s*[:=-]?\s*(\b\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?\b)/gi;
+            const regexTurnos = /(T\d+|Día|Dia|Noche|Tarde(?:\s*12h)?|Turno\s*\d+)?\s*[:=-]?\s*(\b\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?\b)/gi;
             let match;
             while ((match = regexTurnos.exec(limpio)) !== null) {
                 const etiqueta = match[1] ? match[1].trim() : `Turno ${listaHorarios.length + 1}`;
@@ -784,9 +1103,6 @@
             return listaHorarios;
         }
 
-        // =========================================================================
-        // PARSER KML/KMZ: MULTI-RUTA (FOLDERS) Y HORARIOS HOMOLOGADOS
-        // =========================================================================
         async function procesarArchivoKMZoKML(file) {
             let kmlTexto = "";
             const extension = file.name.split('.').pop().toLowerCase();
@@ -795,7 +1111,7 @@
                 const zip = new JSZip();
                 const contenidoZip = await zip.loadAsync(file);
                 const kmlKey = Object.keys(contenidoZip.files).find(n => n.toLowerCase().endsWith('.kml'));
-                if (!kmlKey) throw new Error("No hay archivo .kml en el paquete KMZ.");
+                if (!kmlKey) throw new Error("No se encontró archivo .kml dentro del paquete KMZ.");
                 kmlTexto = await contenidoZip.files[kmlKey].async("text");
             } else {
                 kmlTexto = await file.text();
@@ -808,7 +1124,7 @@
             function extraerParadasYLineasDeContenedor(contenedorElement) {
                 const placemarks = Array.from(contenedorElement.getElementsByTagName("Placemark"));
                 const paradas = [];
-                let trazadoAsfalto = [];
+                const trazadoAsfalto = [];
                 let contador = 1;
 
                 placemarks.forEach(pm => {
@@ -817,7 +1133,7 @@
                         const nombre = pm.getElementsByTagName("name")[0]?.textContent?.trim() || ("Parada #" + contador);
                         const desc = pm.getElementsByTagName("description")[0]?.textContent?.trim() || "";
                         const coordTexto = pointTag.getElementsByTagName("coordinates")[0]?.textContent?.trim();
-                        
+
                         if (coordTexto) {
                             const partes = coordTexto.split(/\s+/)[0].split(",");
                             const lng = parseFloat(partes[0]?.trim());
@@ -832,7 +1148,7 @@
                                     referenciaComercio: "",
                                     coloniaFraccionamiento: "",
                                     municipioParada: "General",
-                                    coordenadasAbordaje: lat.toFixed(6) + ", " + lng.toFixed(6),
+                                    coordenadasAbordaje: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
                                     estadoGeocodificacion: "Exacta (KML Satelital)",
                                     horarios: parsearHorariosDesdeDescripcion(desc)
                                 });
@@ -844,8 +1160,7 @@
                     if (lineTag) {
                         const coordsLine = lineTag.getElementsByTagName("coordinates")[0]?.textContent?.trim();
                         if (coordsLine) {
-                            const pares = coordsLine.split(/\s+/);
-                            pares.forEach(pStr => {
+                            coordsLine.split(/\s+/).forEach(pStr => {
                                 const c = pStr.split(",");
                                 const lng = parseFloat(c[0]);
                                 const lat = parseFloat(c[1]);
@@ -892,9 +1207,6 @@
             return coleccionExtraida;
         }
 
-        // =========================================================================
-        // COMPRESIÓN EN CLIENTE (>5MB) Y PROCESAMIENTO MULTIMODAL
-        // =========================================================================
         async function optimizarImagenSiSuperaLimite(file) {
             const CINCO_MEGAS = 5 * 1024 * 1024;
             if (file.size <= CINCO_MEGAS) {
@@ -904,9 +1216,7 @@
             return new Promise((resolve, reject) => {
                 const img = new Image();
                 const reader = new FileReader();
-                reader.onload = (e) => {
-                    img.src = e.target.result;
-                };
+                reader.onload = (e) => { img.src = e.target.result; };
                 reader.onerror = reject;
 
                 img.onload = () => {
@@ -927,11 +1237,8 @@
                     const canvas = document.createElement("canvas");
                     canvas.width = width;
                     canvas.height = height;
-                    const ctx = canvas.getContext("2d");
-                    ctx.drawImage(img, 0, 0, width, height);
-
-                    const base64Optimizada = canvas.toDataURL("image/jpeg", 0.85);
-                    resolve(base64Optimizada);
+                    canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+                    resolve(canvas.toDataURL("image/jpeg", 0.85));
                 };
                 reader.readAsDataURL(file);
             });
@@ -939,10 +1246,10 @@
 
         async function prepararContenidoArchivo(file) {
             const ext = file.name.split('.').pop().toLowerCase();
-            if (ext === 'txt') return { tipo: 'texto', payload: { text: await file.text() } };
+            if (ext === 'txt') return { payload: { text: await file.text() } };
             if (ext === 'docx') {
                 const res = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
-                return { tipo: 'texto', payload: { text: res.value } };
+                return { payload: { text: res.value } };
             }
 
             let base64Data = "";
@@ -950,73 +1257,86 @@
 
             if (ext === 'png' || ext === 'jpg' || ext === 'jpeg') {
                 base64Data = await optimizarImagenSiSuperaLimite(file);
-                mimeType = ext === 'png' && file.size <= 5 * 1024 * 1024 ? "image/png" : "image/jpeg";
+                mimeType = (ext === 'png' && file.size <= 5 * 1024 * 1024) ? "image/png" : "image/jpeg";
             } else if (ext === 'pdf') {
                 base64Data = await transformarArchivoABase64(file);
                 mimeType = "application/pdf";
             }
 
             const parts = base64Data.split(",");
-            return { tipo: 'media', payload: { inlineData: { mimeType: mimeType, data: parts[1] } } };
+            return { payload: { inlineData: { mimeType: mimeType, data: parts[1] } } };
         }
 
-        // =========================================================================
-        // EXTRACCIÓN CON GEMINI API
-        // =========================================================================
-        async function procesarArchivoPaso1(file, apiKey, empresa, estadoDefecto) {
-            const contenido = await prepararContenidoArchivo(file);
-            
-            const promptTexto = `Eres un Ingeniero en Logística y Transporte Operativo para "${empresa}" en ${estadoDefecto}, México.
-Analiza minuciosamente este archivo (croquis, tabla, imagen o manifiesto) y extrae todas las paradas secuenciales.
+        async function invocarMotorGeminiExtraccion(partesContenido, apiKey, empresa, estadoDefecto) {
+            const promptTexto = `Eres un Ingeniero Senior en Logística de Transporte de Personal para "${empresa}" en ${estadoDefecto}, México.
+Analiza minuciosamente este manifiesto, croquis o tabla y extrae TODAS las rutas y paradas en orden secuencial exacto.
 
-REGLAS OBLIGATORIAS DE EXTRACCIÓN:
-1. SI EL DOCUMENTO CONTIENE COORDENADAS GPS (latitud y longitud explícitas en columnas o texto):
-   - Extráelas directamente en el campo "coordenadasAbordaje" con formato exacto "lat, lng" (ejemplo: "25.702059, -100.096434").
-2. SI EL DOCUMENTO ES UN CROQUIS VISUAL O NO TRAE COORDENADAS:
-   - Extrae con precisión el cruce visual ("cruceInterseccion"), la avenida ("callePrincipal") y cualquier comercio o punto clave ("referenciaComercio").
-   - Deja "coordenadasAbordaje": "" para que el motor geográfico lo resuelva después.
-3. Extrae todos los turnos disponibles (Día, Noche, etc.) en el arreglo "horarios".
+REGLAS ESTRICTAS:
+1. Si existen coordenadas GPS explícitas (latitud, longitud), colócalas en "coordenadasAbordaje" con formato "lat, lng" (ej. "25.702059, -100.096434"). Si no hay coordenadas, deja "".
+2. Desglosa cada parada con su referencia principal ("referenciaOriginal"), calle ("callePrincipal"), intersección ("cruceInterseccion") y municipio ("municipioParada").
+3. Extrae TODOS los horarios de paso por turno (Día, Noche, T1, T2, T3, etc.) en el arreglo "horarios".
+4. Devuelve ÚNICAMENTE un arreglo JSON válido sin bloques markdown ni texto adicional.`;
 
-Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
-[
-  {
-    "nombreRuta": "Nombre identificado de la ruta",
-    "empresaDestino": "${empresa}",
-    "municipio": "Municipio base detectado",
-    "estado": "${estadoDefecto}",
-    "paradas": [
-      {
-        "numeroParada": 1,
-        "referenciaOriginal": "Nombre de la parada o comercio principal",
-        "callePrincipal": "Avenida o calle principal",
-        "cruceInterseccion": "Calle con la que cruza o esquina más próxima",
-        "referenciaComercio": "Hito, tienda o referencia visible",
-        "coloniaFraccionamiento": "Colonia o sector",
-        "municipioParada": "Municipio específico de la parada",
-        "coordenadasAbordaje": "25.xxxxxx, -100.xxxxxx o vacío si no viene en el archivo",
-        "horarios": [
-          { "etiquetaTurno": "Día", "formatoCivil": "Día: 05:40", "formatoMilitar": "05:40" },
-          { "etiquetaTurno": "Noche", "formatoCivil": "Noche: 17:40", "formatoMilitar": "17:40" }
-        ]
-      }
-    ]
-  }
-]`;
+            const schemaRutas = {
+                type: "ARRAY",
+                items: {
+                    type: "OBJECT",
+                    properties: {
+                        nombreRuta: { type: "STRING" },
+                        empresaDestino: { type: "STRING" },
+                        municipio: { type: "STRING" },
+                        estado: { type: "STRING" },
+                        paradas: {
+                            type: "ARRAY",
+                            items: {
+                                type: "OBJECT",
+                                properties: {
+                                    numeroParada: { type: "INTEGER" },
+                                    referenciaOriginal: { type: "STRING" },
+                                    callePrincipal: { type: "STRING" },
+                                    cruceInterseccion: { type: "STRING" },
+                                    referenciaComercio: { type: "STRING" },
+                                    coloniaFraccionamiento: { type: "STRING" },
+                                    municipioParada: { type: "STRING" },
+                                    coordenadasAbordaje: { type: "STRING" },
+                                    horarios: {
+                                        type: "ARRAY",
+                                        items: {
+                                            type: "OBJECT",
+                                            properties: {
+                                                etiquetaTurno: { type: "STRING" },
+                                                formatoCivil: { type: "STRING" },
+                                                formatoMilitar: { type: "STRING" }
+                                            },
+                                            required: ["etiquetaTurno", "formatoCivil", "formatoMilitar"]
+                                        }
+                                    }
+                                },
+                                required: ["numeroParada", "referenciaOriginal", "municipioParada", "coordenadasAbordaje", "horarios"]
+                            }
+                        }
+                    },
+                    required: ["nombreRuta", "municipio", "paradas"]
+                }
+            };
 
             const payload = {
-                contents: [{ parts: [{ text: promptTexto }, contenido.payload] }],
-                generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
+                contents: [{ parts: [{ text: promptTexto }, ...partesContenido] }],
+                generationConfig: {
+                    temperature: 0.1,
+                    responseMimeType: "application/json",
+                    responseSchema: schemaRutas
+                }
             };
 
             const modelos = ["gemini-2.5-flash", "gemini-2.5-pro"];
+            let ultimoError = "Error desconocido en API Gemini";
 
             for (const modelo of modelos) {
                 let reintentos = 0;
-                const maxReintentos = 2;
-
-                while (reintentos <= maxReintentos) {
+                while (reintentos <= 2) {
                     try {
-                        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${apiKey}`;
+                        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
                         const res = await fetch(url, {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
@@ -1031,33 +1351,298 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                                 const parsed = JSON.parse(textoIA);
                                 return Array.isArray(parsed) ? parsed : [parsed];
                             }
+                        } else {
+                            const errBody = await res.json().catch(() => ({}));
+                            ultimoError = errBody.error?.message || `HTTP ${res.status} (${modelo})`;
+                            if (res.status === 503 || res.status === 429) {
+                                reintentos++;
+                                await new Promise(r => setTimeout(r, reintentos * 2200));
+                                continue;
+                            }
                         }
-
-                        if (res.status === 503 || res.status === 429) {
-                            reintentos++;
-                            const pausa = reintentos * 2500;
-                            await new Promise(r => setTimeout(r, pausa));
-                            continue;
-                        }
-
                         break;
                     } catch (err) {
+                        ultimoError = err.message;
                         reintentos++;
-                        if (reintentos > maxReintentos) break;
-                        await new Promise(r => setTimeout(r, 2000));
+                        if (reintentos > 2) break;
+                        await new Promise(r => setTimeout(r, 1500));
                     }
                 }
             }
-            throw new Error("No se pudo extraer la información. Verifica tu cuota de Gemini API.");
+
+            throw new Error(ultimoError);
+        }
+
+        async function ejecutarPaso1Extraccion() {
+            const empresa = document.getElementById("empresaValidacionIA").value.trim();
+            const estadoDefecto = document.getElementById("estadoOperacionInput").value.trim() || "Nuevo León";
+            const fileInput = document.getElementById("fileInput");
+            const txtCrudo = document.getElementById("txtItinerarioCrudo").value.trim();
+
+            if (!empresa) {
+                notificarM6("Selecciona primero una Empresa Cliente en el paso 1.", "warn");
+                return;
+            }
+
+            if (modoIngestaActual === "ARCHIVOS" && !fileInput.files.length) {
+                notificarM6("Adjunta al menos un archivo (KML, KMZ, PDF, Imagen, DOCX o TXT).", "warn");
+                return;
+            }
+
+            if (modoIngestaActual === "TEXTO" && !txtCrudo) {
+                notificarM6("Pega el texto o itinerario de paradas en el cuadro de texto.", "warn");
+                return;
+            }
+
+            const btn = document.getElementById("btnPaso1Extraer");
+            btn.disabled = true;
+            ocultarBannerM6();
+
+            try {
+                coleccionRutas = [];
+
+                if (modoIngestaActual === "TEXTO") {
+                    if (!geminiApiKeyMaestra) {
+                        abrirModalBovedaKey();
+                        throw new Error("Configura tu Gemini API Key en el Cofre Bóveda para procesar texto.");
+                    }
+                    btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Analizando itinerario con Gemini...`;
+                    const rutasIA = await invocarMotorGeminiExtraccion([{ text: txtCrudo }], geminiApiKeyMaestra, empresa, estadoDefecto);
+                    rutasIA.forEach(r => {
+                        r.empresaDestino = empresa;
+                        r.estado = r.estado || estadoDefecto;
+                        coleccionRutas.push(normalizarRutaParaInyeccion(r));
+                    });
+                } else {
+                    const archivos = Array.from(fileInput.files);
+                    for (let i = 0; i < archivos.length; i++) {
+                        const f = archivos[i];
+                        const ext = f.name.split('.').pop().toLowerCase();
+                        btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Extrayendo (${i + 1}/${archivos.length}) ${escapeHtml(f.name)}...`;
+
+                        let rutasExtraidas = [];
+                        if (ext === 'kmz' || ext === 'kml') {
+                            rutasExtraidas = await procesarArchivoKMZoKML(f);
+                        } else {
+                            if (!geminiApiKeyMaestra) {
+                                abrirModalBovedaKey();
+                                throw new Error("Configura tu Gemini API Key en el Cofre Bóveda para extraer documentos e imágenes.");
+                            }
+                            const contenido = await prepararContenidoArchivo(f);
+                            rutasExtraidas = await invocarMotorGeminiExtraccion([contenido.payload], geminiApiKeyMaestra, empresa, estadoDefecto);
+                        }
+
+                        rutasExtraidas.forEach(r => {
+                            r.empresaDestino = empresa;
+                            r.estado = r.estado || estadoDefecto;
+                            coleccionRutas.push(normalizarRutaParaInyeccion(r));
+                        });
+                    }
+                }
+
+                actualizarSelectRutas();
+                await renderizarTablaYMapa(true);
+
+                const totalParadas = coleccionRutas.reduce((acc, r) => acc + r.paradas.length, 0);
+                const sinGps = coleccionRutas.reduce((acc, r) => acc + r.paradas.filter(p => !p.coordenadasAbordaje).length, 0);
+
+                if (sinGps > 0) {
+                    notificarM6(`Extracción completada: ${coleccionRutas.length} ruta(s) y ${totalParadas} paradas. ${sinGps} parada(s) requieren geocodificación (haz clic en "Geocodificar Paradas sin GPS").`, "warn");
+                } else {
+                    notificarM6(`¡Extracción impecable! ${coleccionRutas.length} ruta(s) y ${totalParadas} paradas proyectadas en el mapa.`, "ok");
+                }
+            } catch (err) {
+                console.error("Error extracción:", err);
+                notificarM6("Error en extracción: " + err.message, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fas fa-brain"></i> Extraer & Proyectar Paradas`;
+            }
         }
 
         // =========================================================================
-        // MOTOR OSRM VIAL: CONSULTA MULTIPUNTO CONTINUA
+        // 5. GEOCODIFICACIÓN INTELIGENTE & OSRM VIAL (URLS CORREGIDAS)
         // =========================================================================
+        function generarClavePunto(texto, municipio) {
+            return sanitizarKey(texto || "punto") + "_" + sanitizarKey(municipio || "general");
+        }
+
+        async function aprenderYGuardarEnGeocatalogo(textoReferencia, municipio, coordenadas, estado) {
+            if (!coordenadas || !coordenadas.includes(",")) return;
+            const partes = coordenadas.split(",");
+            const lat = parseFloat(partes[0].trim());
+            const lng = parseFloat(partes[1].trim());
+            if (isNaN(lat) || isNaN(lng)) return;
+
+            const estadoLimpio = sanitizarKey(estado || document.getElementById("estadoOperacionInput").value || "nuevoleon");
+            const clave = generarClavePunto(textoReferencia, municipio);
+
+            const payload = {
+                coordenadas: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+                referenciaOriginal: textoReferencia,
+                municipio: municipio || "General",
+                fuente: "Motor M6.1 Maestro",
+                actualizadoEl: new Date().toISOString()
+            };
+
+            cachePuntosCatalogoLocal.set(`${estadoLimpio}_${clave}`, payload.coordenadas);
+            cacheDeduplicacionSesion.set(`${sanitizarKey(textoReferencia)}_${sanitizarKey(municipio)}`, payload.coordenadas);
+
+            try {
+                await set(ref(db, `geocodigos_maestros/${estadoLimpio}/${clave}`), payload);
+            } catch (e) {}
+        }
+
+        function limpiarRuidoTexto(str) {
+            if (!str) return "";
+            return str
+                .replace(/\b(parab[uú]s|parada|frente a|enfrente|fte|esq|esquina|cruce con|puente|retorno|puerta|port[oó]n|tienda|km)\b/gi, ' ')
+                .replace(/[#\-\(\)\/\\]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        async function geocodificarParada(parada, municipioGlobal, estado) {
+            if (parada.coordenadasAbordaje && parada.coordenadasAbordaje.includes(",")) {
+                return { coords: parada.coordenadasAbordaje.trim(), origen: parada.estadoGeocodificacion || "Exacta" };
+            }
+
+            const munActual = parada.municipioParada || municipioGlobal || "General";
+            const refCruda = parada.referenciaOriginal || "";
+            const cPrincipal = parada.callePrincipal || "";
+            const cruce = parada.cruceInterseccion || "";
+            const claveDeduplicacion = `${sanitizarKey(refCruda || cPrincipal)}_${sanitizarKey(munActual)}`;
+
+            if (cacheDeduplicacionSesion.has(claveDeduplicacion)) {
+                return { coords: cacheDeduplicacionSesion.get(claveDeduplicacion), origen: "Deduplicación Lote" };
+            }
+
+            const estadoLimpio = sanitizarKey(estado || "nuevoleon");
+            const claveCat = generarClavePunto(refCruda || cPrincipal, munActual);
+            const claveLocal = `${estadoLimpio}_${claveCat}`;
+
+            if (cachePuntosCatalogoLocal.has(claveLocal)) {
+                const coords = cachePuntosCatalogoLocal.get(claveLocal);
+                cacheDeduplicacionSesion.set(claveDeduplicacion, coords);
+                return { coords, origen: "Catálogo Maestro" };
+            }
+
+            try {
+                const snapCat = await get(ref(db, `geocodigos_maestros/${estadoLimpio}/${claveCat}`));
+                if (snapCat.exists() && snapCat.val().coordenadas) {
+                    const coords = snapCat.val().coordenadas;
+                    cachePuntosCatalogoLocal.set(claveLocal, coords);
+                    cacheDeduplicacionSesion.set(claveDeduplicacion, coords);
+                    return { coords, origen: "Catálogo Firebase" };
+                }
+            } catch (e) {}
+
+            const calleLimpia = limpiarRuidoTexto(cPrincipal);
+            const cruceLimpio = limpiarRuidoTexto(cruce);
+
+            const intentosQuery = [];
+            if (calleLimpia && cruceLimpio) {
+                intentosQuery.push(`${calleLimpia} y ${cruceLimpio}, ${munActual}, ${estado}, Mexico`);
+            }
+            if (refCruda) {
+                intentosQuery.push(`${limpiarRuidoTexto(refCruda)}, ${munActual}, ${estado}, Mexico`);
+            }
+            if (calleLimpia && !intentosQuery.includes(`${calleLimpia}, ${munActual}, ${estado}, Mexico`)) {
+                intentosQuery.push(`${calleLimpia}, ${munActual}, ${estado}, Mexico`);
+            }
+
+            for (const queryOSM of intentosQuery) {
+                try {
+                    const url = `[https://nominatim.openstreetmap.org/search?format=json&q=$](https://nominatim.openstreetmap.org/search?format=json&q=$){encodeURIComponent(queryOSM)}&countrycodes=mx&limit=1`;
+                    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && data.length > 0) {
+                            const coords = `${parseFloat(data[0].lat).toFixed(6)}, ${parseFloat(data[0].lon).toFixed(6)}`;
+                            await aprenderYGuardarEnGeocatalogo(refCruda || cPrincipal, munActual, coords, estado);
+                            return { coords, origen: "Nominatim Vial" };
+                        }
+                    }
+                } catch (e) {
+                    console.warn("Fallo Nominatim:", queryOSM);
+                }
+                await new Promise(r => setTimeout(r, 1100));
+            }
+
+            return { coords: "", origen: "Sin Geocodificar" };
+        }
+
+        async function ejecutarPaso2GeolocalizarTodas() {
+            if (coleccionRutas.length === 0) {
+                notificarM6("Carga o extrae rutas primero.", "warn");
+                return;
+            }
+
+            const btn = document.getElementById("btnPaso2GeolocalizarTodos");
+            const bar = document.getElementById("progresoGeocodificacion");
+            btn.disabled = true;
+            bar.classList.remove("hidden");
+
+            const estadoDefecto = document.getElementById("estadoOperacionInput").value.trim() || "Nuevo León";
+            let totalPendientes = 0;
+            coleccionRutas.forEach(r => r.paradas.forEach(p => { if (!p.coordenadasAbordaje) totalPendientes++; }));
+
+            let procesadas = 0;
+            let resueltas = 0;
+
+            for (let i = 0; i < coleccionRutas.length; i++) {
+                const r = coleccionRutas[i];
+                for (const p of r.paradas) {
+                    if (!p.coordenadasAbordaje) {
+                        procesadas++;
+                        bar.textContent = `🔍 (${procesadas}/${totalPendientes}) Ubicando: ${p.referenciaOriginal || p.callePrincipal}...`;
+                        const geo = await geocodificarParada(p, r.municipio, r.estado || estadoDefecto);
+                        p.coordenadasAbordaje = geo.coords;
+                        p.estadoGeocodificacion = geo.origen;
+                        if (geo.coords) resueltas++;
+                    }
+                }
+                coleccionRutas[i] = normalizarRutaParaInyeccion(r);
+            }
+
+            bar.classList.add("hidden");
+            btn.disabled = false;
+            await renderizarTablaYMapa(true);
+            notificarM6(`Geocodificación finalizada: ${resueltas} de ${totalPendientes} paradas ubicadas en el mapa.`, resueltas > 0 ? "ok" : "warn");
+        }
+
+        async function geolocalizarRutaSeleccionada() {
+            if (rutaSeleccionadaFiltro === "TODAS") return ejecutarPaso2GeolocalizarTodas();
+            const idx = coleccionRutas.findIndex(r => r.nombreRuta === rutaSeleccionadaFiltro);
+            if (idx === -1) return;
+
+            const r = coleccionRutas[idx];
+            const bar = document.getElementById("progresoGeocodificacion");
+            bar.classList.remove("hidden");
+
+            const estadoDefecto = document.getElementById("estadoOperacionInput").value.trim() || "Nuevo León";
+            for (const p of r.paradas) {
+                if (!p.coordenadasAbordaje) {
+                    bar.textContent = `🔍 Ubicando: ${p.referenciaOriginal || p.callePrincipal}...`;
+                    const geo = await geocodificarParada(p, r.municipio, r.estado || estadoDefecto);
+                    p.coordenadasAbordaje = geo.coords;
+                    p.estadoGeocodificacion = geo.origen;
+                }
+            }
+
+            coleccionRutas[idx] = normalizarRutaParaInyeccion(r);
+            bar.classList.add("hidden");
+            await renderizarTablaYMapa(true);
+            notificarM6(`Geocodificación completada para la ruta "${r.nombreRuta}".`, "ok");
+        }
+
+        // MOTOR OSRM VIAL CONTINUO (URL LIMPIA SIN MARKDOWN ROTO)
         async function calcularRutaVialOSRM(coordenadasLatLng) {
             if (!coordenadasLatLng || coordenadasLatLng.length < 2) return null;
 
-            const coordsString = coordenadasLatLng.map(pt => parseFloat(pt[1]).toFixed(6) + ',' + parseFloat(pt[0]).toFixed(6)).join(';');
+            const coordsString = coordenadasLatLng
+                .map(pt => `${parseFloat(pt[1]).toFixed(6)},${parseFloat(pt[0]).toFixed(6)}`)
+                .join(';');
             const urlOsrm = `[https://router.project-osrm.org/route/v1/driving/$](https://router.project-osrm.org/route/v1/driving/$){coordsString}?overview=full&geometries=geojson&continue_straight=true`;
 
             try {
@@ -1075,7 +1660,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                     }
                 }
             } catch (e) {
-                console.warn("Multipunto falló, ejecutando tramo a tramo...");
+                console.warn("Multipunto OSRM falló, calculando tramo a tramo...");
             }
 
             let distanciaTotalMetros = 0;
@@ -1085,13 +1670,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
             for (let i = 0; i < coordenadasLatLng.length - 1; i++) {
                 const pOrigen = coordenadasLatLng[i];
                 const pDestino = coordenadasLatLng[i + 1];
-
-                const lng1 = parseFloat(pOrigen[1]).toFixed(6);
-                const lat1 = parseFloat(pOrigen[0]).toFixed(6);
-                const lng2 = parseFloat(pDestino[1]).toFixed(6);
-                const lat2 = parseFloat(pDestino[0]).toFixed(6);
-
-                const tramoUrl = `[https://router.project-osrm.org/route/v1/driving/$](https://router.project-osrm.org/route/v1/driving/$){lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson`;
+                const tramoUrl = `[https://router.project-osrm.org/route/v1/driving/$](https://router.project-osrm.org/route/v1/driving/$){parseFloat(pOrigen[1]).toFixed(6)},${parseFloat(pOrigen[0]).toFixed(6)};${parseFloat(pDestino[1]).toFixed(6)},${parseFloat(pDestino[0]).toFixed(6)}?overview=full&geometries=geojson`;
 
                 try {
                     const res = await fetch(tramoUrl);
@@ -1104,8 +1683,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                         }
                     }
                 } catch (e) {}
-
-                await new Promise(r => setTimeout(r, 60));
+                await new Promise(r => setTimeout(r, 80));
             }
 
             return {
@@ -1115,9 +1693,6 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
             };
         }
 
-        // =========================================================================
-        // CONTROLADOR DE TRAZADO CON PERSISTENCIA
-        // =========================================================================
         async function toggleTrazadoAsfalto() {
             const btn = document.getElementById("btnTrazarAsfalto");
             const lbl = document.getElementById("lblBtnTrazarAsfalto");
@@ -1125,21 +1700,24 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
             if (asfaltoTrazadoActivo) {
                 polylineGroup.clearLayers();
                 asfaltoTrazadoActivo = false;
-                if (btn) btn.className = "bg-cyber-amber/20 hover:bg-cyber-amber/40 text-cyber-amber border border-cyber-amber/40 px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm";
-                if (lbl) lbl.innerText = "Trazar Asfalto (OSRM)";
-                document.getElementById("lblDistanciaKm").innerText = "0.0";
-                document.getElementById("lblTiempoMin").innerText = "0";
+                btn.className = "bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5";
+                lbl.textContent = "Trazar Asfalto (OSRM)";
+                document.getElementById("lblDistanciaKm").textContent = "0.0";
+                document.getElementById("lblTiempoMin").textContent = "0";
                 return;
             }
 
-            const rutasATrazar = rutaSeleccionadaFiltro === "TODAS" 
-                ? coleccionRutas 
+            const rutasATrazar = rutaSeleccionadaFiltro === "TODAS"
+                ? coleccionRutas
                 : coleccionRutas.filter(r => r.nombreRuta === rutaSeleccionadaFiltro);
 
-            if (rutasATrazar.length === 0) return alert("⚠️ No hay rutas cargadas para trazar.");
+            if (rutasATrazar.length === 0) {
+                notificarM6("No hay rutas cargadas para trazar sobre vialidades.", "warn");
+                return;
+            }
 
             btn.disabled = true;
-            if (lbl) lbl.innerText = "Trazando...";
+            lbl.textContent = "Trazando...";
             polylineGroup.clearLayers();
 
             let distanciaTotalAcumulada = 0;
@@ -1147,15 +1725,15 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
             for (let rIdx = 0; rIdx < rutasATrazar.length; rIdx++) {
                 const ruta = rutasATrazar[rIdx];
                 const indiceColorGlobal = coleccionRutas.findIndex(cr => cr.nombreRuta === ruta.nombreRuta);
-                const colorRutaActual = obtenerColorPorRutaIndex(indiceColorGlobal >= 0 ? indiceColorGlobal : rIdx);
+                const colorRutaActual = PALETA_COLORES_RUTAS[(indiceColorGlobal >= 0 ? indiceColorGlobal : rIdx) % PALETA_COLORES_RUTAS.length];
 
                 if (Array.isArray(ruta.trazadoVial) && ruta.trazadoVial.length > 0) {
                     L.polyline(ruta.trazadoVial, { color: '#0f172a', weight: 7, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(polylineGroup);
-                    L.polyline(ruta.trazadoVial, { color: colorRutaActual, weight: 4.5, opacity: 1, lineCap: 'round', lineJoin: 'round', smoothFactor: 1 }).addTo(polylineGroup);
+                    L.polyline(ruta.trazadoVial, { color: colorRutaActual, weight: 4.5, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(polylineGroup);
 
                     distanciaTotalAcumulada += parseFloat(ruta.distanciaTotalKm || 0);
-                    document.getElementById("lblDistanciaKm").innerText = ruta.distanciaTotalKm || "0.0";
-                    document.getElementById("lblTiempoMin").innerText = ruta.tiempoEstimadoMin || "0";
+                    document.getElementById("lblDistanciaKm").textContent = ruta.distanciaTotalKm || "0.0";
+                    document.getElementById("lblTiempoMin").textContent = ruta.tiempoEstimadoMin || "0";
                     continue;
                 }
 
@@ -1169,7 +1747,6 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
 
                 if (puntosValidos.length >= 2) {
                     const routingRes = await calcularRutaVialOSRM(puntosValidos);
-
                     if (routingRes && routingRes.puntosPolilinea && routingRes.puntosPolilinea.length > 0) {
                         ruta.distanciaTotalKm = routingRes.distanciaKm;
                         ruta.tiempoEstimadoMin = routingRes.duracionMin;
@@ -1177,289 +1754,522 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                         distanciaTotalAcumulada += parseFloat(routingRes.distanciaKm || 0);
 
                         L.polyline(routingRes.puntosPolilinea, { color: '#0f172a', weight: 7, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(polylineGroup);
-                        L.polyline(routingRes.puntosPolilinea, { color: colorRutaActual, weight: 4.5, opacity: 1, lineCap: 'round', lineJoin: 'round', smoothFactor: 1 }).addTo(polylineGroup);
+                        L.polyline(routingRes.puntosPolilinea, { color: colorRutaActual, weight: 4.5, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(polylineGroup);
 
-                        document.getElementById("lblDistanciaKm").innerText = routingRes.distanciaKm;
-                        document.getElementById("lblTiempoMin").innerText = routingRes.duracionMin;
-                        document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
+                        document.getElementById("lblDistanciaKm").textContent = routingRes.distanciaKm;
+                        document.getElementById("lblTiempoMin").textContent = routingRes.duracionMin;
                     }
                 }
             }
 
-            document.getElementById("badgeDistanciaTotal").innerText = distanciaTotalAcumulada.toFixed(1) + " Km Asfalto";
+            document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
+            document.getElementById("badgeDistanciaTotal").textContent = `${distanciaTotalAcumulada.toFixed(1)} Km Asfalto`;
             asfaltoTrazadoActivo = true;
             btn.disabled = false;
-            if (btn) btn.className = "bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 border border-rose-500/40 px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm";
-            if (lbl) lbl.innerText = "Limpiar Asfalto";
-        }
-
-        function limpiarRuidoTexto(str) {
-            if (!str) return "";
-            return str.replace(/\b(parab[uú]s|parada|frente a|enfrente|fte|esq|esquina|cruce con|puente|retorno|puerta|port[oó]n|tienda|km)\b/gi, ' ').replace(/[#\-\(\)\/\\]/g, ' ').replace(/\s+/g, ' ').trim();
+            btn.className = "bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/40 px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5";
+            lbl.textContent = "Ocultar Asfalto";
         }
 
         // =========================================================================
-        // GEOCODIFICACIÓN SECUENCIAL SEGURA
+        // 6. NORMALIZACIÓN CANÓNICA Y RENDERIZADO DE TABLA + MAPA (ID SINCRONIZADO)
         // =========================================================================
-        async function geocodificarParada(parada, municipioGlobal, estado) {
-            if (parada.coordenadasAbordaje && parada.coordenadasAbordaje.includes(",")) {
-                return { coords: parada.coordenadasAbordaje.trim(), origen: parada.estadoGeocodificacion || "Exacta" };
+        function normalizarRutaParaInyeccion(r) {
+            const paradas = r.paradas || [];
+            const listaTexto = paradas.map(p => (p.referenciaOriginal || "").trim()).filter(Boolean).join(", ");
+            const setHorarios = new Set();
+            paradas.forEach(p => (p.horarios || []).forEach(h => { if (h.formatoCivil) setHorarios.add(h.formatoCivil); }));
+
+            const primeraGPS = paradas.find(p => p.coordenadasAbordaje && p.coordenadasAbordaje.includes(","));
+            const mun = r.municipio || "General";
+            const est = r.estado || "Nuevo León";
+            const metaEmp = resolverEmpresaCanonica(r.empresaDestino);
+
+            const rutKeyLimpia = (r.idRuta || r.nombreRuta || "ruta")
+                .toLowerCase().trim()
+                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+
+            return {
+                idRuta: rutKeyLimpia,
+                nombreRuta: r.nombreRuta || "Ruta Sin Nombre",
+                empresaDestino: metaEmp.nombreComercial,
+                empresaKey: metaEmp.empresaKey,
+                municipio: mun,
+                estado: est,
+                estadoMunicipio: `${mun}, ${est}`,
+                puntosAbordaje: listaTexto || "Sin paradas definidas",
+                horarioPaso: Array.from(setHorarios).join(" | ") || (r.horarioPaso || "No especificado"),
+                coordenadasAbordaje: primeraGPS ? primeraGPS.coordenadasAbordaje : (r.coordenadasAbordaje || ""),
+                distanciaTotalKm: r.distanciaTotalKm || "0.0",
+                tiempoEstimadoMin: r.tiempoEstimadoMin || 0,
+                paradas: paradas.map((p, idx) => ({
+                    numeroParada: idx + 1,
+                    referenciaOriginal: p.referenciaOriginal || "",
+                    cruceVialEnriquecido: p.cruceVialEnriquecido || p.cruceInterseccion || "",
+                    callePrincipal: p.callePrincipal || "",
+                    cruceInterseccion: p.cruceInterseccion || "",
+                    referenciaComercio: p.referenciaComercio || "",
+                    coloniaFraccionamiento: p.coloniaFraccionamiento || "",
+                    municipioParada: p.municipioParada || mun,
+                    coordenadasAbordaje: p.coordenadasAbordaje || "",
+                    estadoGeocodificacion: p.estadoGeocodificacion || (p.coordenadasAbordaje ? "Exacta" : "Sin Geocodificar"),
+                    horarios: Array.isArray(p.horarios) ? p.horarios : []
+                })),
+                trazadoVial: Array.isArray(r.trazadoVial) ? r.trazadoVial : null,
+                fechaActualizacion: new Date().toISOString()
+            };
+        }
+
+        async function renderizarTablaYMapa(ajustarZoom = true) {
+            // FIX CRÍTICO: El ID real en el HTML es tablaResultadosPreCommit
+            const tbody = document.getElementById("tablaResultadosPreCommit");
+            if (!tbody) return;
+
+            tbody.innerHTML = "";
+            markersGroup.clearLayers();
+            polylineGroup.clearLayers();
+            diccionarioMarcadores = {};
+            asfaltoTrazadoActivo = false;
+
+            const btnAsfalto = document.getElementById("btnTrazarAsfalto");
+            const lblAsfalto = document.getElementById("lblBtnTrazarAsfalto");
+            if (btnAsfalto) btnAsfalto.className = "bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition flex items-center gap-1.5";
+            if (lblAsfalto) lblAsfalto.textContent = "Trazar Asfalto (OSRM)";
+
+            const rutasFiltradas = rutaSeleccionadaFiltro === "TODAS"
+                ? coleccionRutas
+                : coleccionRutas.filter(r => r.nombreRuta === rutaSeleccionadaFiltro);
+
+            document.getElementById("badgeRutasCount").textContent = `${coleccionRutas.length} Rutas`;
+
+            if (rutasFiltradas.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-500 font-mono">No hay rutas cargadas en memoria.</td></tr>`;
+                document.getElementById("jsonOutputViewer").value = "";
+                return;
             }
 
-            const munActual = parada.municipioParada || municipioGlobal || "General";
-            const refCruda = parada.referenciaOriginal || "";
-            const cPrincipal = parada.callePrincipal || "";
-            const cruce = parada.cruceInterseccion || "";
-            const claveDeduplicacion = sanitizarKey(refCruda || cPrincipal) + "_" + sanitizarKey(munActual);
+            const latLngsGlobales = [];
+            const fragment = document.createDocumentFragment();
 
-            if (cacheDeduplicacionSesion.has(claveDeduplicacion)) {
-                return { coords: cacheDeduplicacionSesion.get(claveDeduplicacion), origen: "Deduplicación Lote (0ms)" };
-            }
+            rutasFiltradas.forEach((ruta, rIdx) => {
+                const indiceColorGlobal = coleccionRutas.findIndex(cr => cr.nombreRuta === ruta.nombreRuta);
+                const colorRutaActual = PALETA_COLORES_RUTAS[(indiceColorGlobal >= 0 ? indiceColorGlobal : rIdx) % PALETA_COLORES_RUTAS.length];
 
-            const estadoLimpio = sanitizarKey(estado || "nuevo_leon");
-            const claveCat = generarClavePunto(refCruda || cPrincipal, munActual);
-            const claveLocal = estadoLimpio + "_" + claveCat;
+                ruta.paradas.forEach((parada, pIdx) => {
+                    const coords = (parada.coordenadasAbordaje || "").split(",");
+                    const lat = parseFloat(coords[0]);
+                    const lng = parseFloat(coords[1]);
+                    const valida = !isNaN(lat) && !isNaN(lng);
+                    const idCompuesta = `${ruta.nombreRuta}_${parada.numeroParada}`;
+                    const textoHorarios = (parada.horarios || []).map(h => h.formatoCivil).join(" | ");
 
-            if (cachePuntosCatalogoLocal.has(claveLocal)) {
-                const coords = cachePuntosCatalogoLocal.get(claveLocal);
-                cacheDeduplicacionSesion.set(claveDeduplicacion, coords);
-                return { coords: coords, origen: "Catálogo Maestro (0ms)" };
-            }
+                    if (valida) {
+                        latLngsGlobales.push([lat, lng]);
 
-            try {
-                const snapCat = await get(ref(db, "geocodigos_maestros/" + estadoLimpio + "/" + claveCat));
-                if (snapCat.exists() && snapCat.val().coordenadas) {
-                    const coords = snapCat.val().coordenadas;
-                    cachePuntosCatalogoLocal.set(claveLocal, coords);
-                    cacheDeduplicacionSesion.set(claveDeduplicacion, coords);
-                    return { coords: coords, origen: "Catálogo Firebase (0ms)" };
-                }
-            } catch (e) {}
+                        const marker = L.marker([lat, lng], {
+                            icon: crearIconoLagrimaGPS(parada.numeroParada, colorRutaActual),
+                            draggable: true,
+                            title: `${ruta.nombreRuta} - #${parada.numeroParada}`
+                        }).addTo(markersGroup);
 
-            const calleLimpia = limpiarRuidoTexto(cPrincipal);
-            const cruceLimpio = limpiarRuidoTexto(cruce);
+                        // Pin arrastrable para precisión quirúrgica en el mapa
+                        marker.on('dragend', function (ev) {
+                            const pos = ev.target.getLatLng();
+                            const nuevaCoord = `${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}`;
+                            actualizarCoordManual(ruta.nombreRuta, parada.numeroParada, nuevaCoord, false);
+                            notificarM6(`Pin #${parada.numeroParada} (${parada.referenciaOriginal}) reubicado a ${nuevaCoord}`, "ok");
+                        });
 
-            let queryOSM = "";
-            if (calleLimpia && cruceLimpio) {
-                queryOSM = `${calleLimpia} y ${cruceLimpio}, ${munActual}, ${estado}, Mexico`;
-            } else if (calleLimpia) {
-                queryOSM = `${calleLimpia}, ${munActual}, ${estado}, Mexico`;
-            } else if (refCruda) {
-                queryOSM = `${limpiarRuidoTexto(refCruda)}, ${munActual}, ${estado}, Mexico`;
-            }
-
-            if (queryOSM) {
-                try {
-                    const url = `[https://nominatim.openstreetmap.org/search?format=json&q=$](https://nominatim.openstreetmap.org/search?format=json&q=$){encodeURIComponent(queryOSM)}&countrycodes=mx&limit=1`;
-                    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-                    if (res.ok) {
-                        const data = await res.json();
-                        if (data && data.length > 0) {
-                            const coords = `${parseFloat(data[0].lat).toFixed(6)}, ${parseFloat(data[0].lon).toFixed(6)}`;
-                            await aprenderYGuardarEnGeocatalogo(refCruda || cPrincipal, munActual, coords, estado);
-                            return { coords: coords, origen: "Nominatim Vial" };
+                        if (etiquetasHorariosActivas) {
+                            const labelHorario = textoHorarios ? `<br><span style="color:#fbbf24;">⏰ ${escapeHtml(textoHorarios)}</span>` : "";
+                            marker.bindTooltip(
+                                `<b>#${parada.numeroParada}</b> ${escapeHtml(parada.referenciaOriginal || "Parada")}${labelHorario}`,
+                                { permanent: true, direction: 'top', offset: [0, -40], className: 'tooltip-horario-parada' }
+                            );
                         }
-                    }
-                } catch (e) {
-                    console.warn("Fallo de red en Nominatim para:", queryOSM);
-                }
-            }
 
-            return { coords: "", origen: "Sin Geocodificar" };
-        }
+                        diccionarioMarcadores[idCompuesta] = marker;
 
-        async function ejecutarPaso1Extraccion() {
-            const apiKey = document.getElementById("apiKeyGemini").value.trim();
-            const empresa = document.getElementById("empresaValidacionIA").value.trim();
-            const estadoDefecto = document.getElementById("estadoOperacionInput").value.trim() || "Nuevo León";
-            const fileInput = document.getElementById("fileInput");
-
-            if (!empresa || !fileInput.files.length) return alert("⚠️ Selecciona Empresa y adjunta archivos.");
-
-            const btn = document.getElementById("btnPaso1Extraer");
-            btn.disabled = true;
-
-            try {
-                const archivos = Array.from(fileInput.files);
-                coleccionRutas = [];
-
-                for (let i = 0; i < archivos.length; i++) {
-                    const f = archivos[i];
-                    const ext = f.name.split('.').pop().toLowerCase();
-                    btn.innerHTML = `<span>⏳</span> Extrayendo (${i + 1}/${archivos.length}) ${escapeHtml(f.name)}...`;
-
-                    let rutasExtraidas = [];
-                    if (ext === 'kmz' || ext === 'kml') {
-                        rutasExtraidas = await procesarArchivoKMZoKML(f);
-                    } else {
-                        if (!apiKey) throw new Error("Se requiere Gemini API Key para documentos y croquis.");
-                        rutasExtraidas = await procesarArchivoPaso1(f, apiKey, empresa, estadoDefecto);
+                        marker.bindPopup(`
+                            <div class="font-sans text-xs space-y-1.5 p-1" style="min-width: 230px;">
+                                <div class="flex items-center justify-between border-b border-slate-700 pb-1">
+                                    <span class="font-bold text-white uppercase text-[11px]">${escapeHtml(ruta.nombreRuta)}</span>
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold font-mono text-white" style="background-color: ${colorRutaActual};">
+                                        Parada #${parada.numeroParada}
+                                    </span>
+                                </div>
+                                <p class="text-slate-100 font-semibold">${escapeHtml(parada.referenciaOriginal || 'Sin nombre')}</p>
+                                <p class="text-amber-300 font-mono text-[11px]"><b>⏰ Horarios:</b> ${escapeHtml(textoHorarios || 'Sin horario')}</p>
+                                <p class="text-slate-400 text-[11px]"><b>Municipio:</b> ${escapeHtml(parada.municipioParada || ruta.municipio || 'General')}</p>
+                                <div class="font-mono text-emerald-400 font-bold bg-slate-900 px-2 py-1 rounded text-center">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
+                            </div>
+                        `);
                     }
 
-                    rutasExtraidas.forEach(r => {
-                        r.empresaDestino = empresa;
-                        r.estado = r.estado || estadoDefecto;
-                        coleccionRutas.push(normalizarRutaParaInyeccion(r));
-                    });
-                }
+                    const tr = document.createElement("tr");
+                    tr.className = "hover:bg-[#0f1f38]/60 border-b border-slate-800/60 text-slate-200 transition";
 
-                actualizarSelectRutas();
-                await renderizarTablaYMapa();
-                alert(`✅ Extracción completada: ${coleccionRutas.length} rutas listas.`);
-            } catch (err) {
-                alert("Error en extracción: " + err.message);
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = "<span>🧠</span> Procesar Lote de Archivos";
+                    const botonAuditar = valida
+                        ? `<button type="button" onclick="auditarPuntoEnMapa('${escapeHtml(idCompuesta)}', ${lat}, ${lng})" title="Enfocar parada en el mapa" class="btn-audit-press inline-flex items-center justify-center bg-cyan-950/90 hover:bg-cyan-800 border border-cyan-500/50 text-cyan-300 px-2 py-1 rounded-lg text-[11px] font-mono font-bold">
+                               <i class="fas fa-crosshairs"></i>
+                           </button>`
+                        : `<span class="text-[10px] text-amber-400 font-mono font-bold px-1.5 py-0.5 bg-amber-950/40 rounded border border-amber-500/30">Sin GPS</span>`;
+
+                    tr.innerHTML = `
+                        <td class="p-2.5 whitespace-nowrap">
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background-color: ${colorRutaActual};"></span>
+                                <span class="font-bold text-white text-[11.5px]">${escapeHtml(ruta.nombreRuta)}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 mt-1">
+                                <span class="text-[11px] font-mono font-black px-1.5 py-0.5 rounded bg-slate-900" style="color: ${colorRutaActual};">#${parada.numeroParada}</span>
+                                <button type="button" onclick="moverOrdenParada('${escapeHtml(ruta.nombreRuta)}', ${pIdx}, -1)" title="Subir orden" class="text-slate-400 hover:text-white px-1 text-[10px]"><i class="fas fa-arrow-up"></i></button>
+                                <button type="button" onclick="moverOrdenParada('${escapeHtml(ruta.nombreRuta)}', ${pIdx}, 1)" title="Bajar orden" class="text-slate-400 hover:text-white px-1 text-[10px]"><i class="fas fa-arrow-down"></i></button>
+                            </div>
+                        </td>
+                        <td class="p-2.5">
+                            <input type="text" value="${escapeHtml(parada.referenciaOriginal || '')}" onchange="actualizarReferenciaParada('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Nombre de parada" class="w-full bg-[#06101e] border border-slate-700 rounded-lg px-2 py-1 text-xs text-white font-semibold focus:outline-none focus:border-cyber-accent mb-1">
+                            <div class="grid grid-cols-2 gap-1">
+                                <input type="text" value="${escapeHtml(parada.cruceInterseccion || parada.cruceVialEnriquecido || '')}" onchange="actualizarCruceParada('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Cruce vial" class="bg-[#06101e] border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-400 focus:outline-none">
+                                <input type="text" value="${escapeHtml(parada.municipioParada || ruta.municipio || '')}" onchange="actualizarMunicipioParada('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Municipio" class="bg-[#06101e] border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-cyan-300 focus:outline-none">
+                            </div>
+                        </td>
+                        <td class="p-2.5 font-mono">
+                            <input type="text" value="${escapeHtml(textoHorarios)}" onchange="actualizarHorariosTexto('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Ej: Día: 05:40 | Noche: 17:40" class="w-full bg-[#06101e] border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-amber-300 font-bold focus:outline-none focus:border-amber-400">
+                        </td>
+                        <td class="p-2.5 font-mono">
+                            <input type="text" value="${escapeHtml(parada.coordenadasAbordaje || '')}" onchange="actualizarCoordManual('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value, true)" placeholder="25.xxxxxx, -100.xxxxxx" class="w-full bg-[#06101e] border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-emerald-300 focus:outline-none focus:border-emerald-400">
+                        </td>
+                        <td class="p-2.5 text-center whitespace-nowrap space-x-1">
+                            ${botonAuditar}
+                            <button type="button" onclick="guardarParadaIndividualAFirebase('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada})" title="Guardar parada en Firebase" class="btn-audit-press inline-flex items-center justify-center bg-emerald-950/90 hover:bg-emerald-800 border border-emerald-500/50 text-emerald-300 px-2 py-1 rounded-lg text-[11px] font-mono font-bold">
+                                <i class="fas fa-floppy-disk"></i>
+                            </button>
+                            <button type="button" onclick="eliminarParada('${escapeHtml(ruta.nombreRuta)}', ${pIdx})" title="Eliminar parada" class="btn-audit-press inline-flex items-center justify-center bg-rose-950/80 hover:bg-rose-800 border border-rose-500/40 text-rose-300 px-2 py-1 rounded-lg text-[11px]">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>`;
+                    fragment.appendChild(tr);
+                });
+            });
+
+            tbody.appendChild(fragment);
+            document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
+
+            if (ajustarZoom && latLngsGlobales.length > 0 && mapObj) {
+                mapObj.fitBounds(latLngsGlobales, { padding: [40, 40] });
             }
         }
 
-        async function ejecutarPaso2GeolocalizarTodas() {
-            if (coleccionRutas.length === 0) return alert("⚠️ Carga o extrae rutas primero.");
-            const btn = document.getElementById("btnPaso2GeolocalizarTodos");
-            const bar = document.getElementById("progresoGeocodificacion");
-            
-            btn.disabled = true;
-            bar.classList.remove("hidden");
-
-            const estadoDefecto = document.getElementById("estadoOperacionInput").value.trim() || "Nuevo León";
-            
-            let totalParadasPendientes = 0;
-            coleccionRutas.forEach(r => r.paradas.forEach(p => { if (!p.coordenadasAbordaje) totalParadasPendientes++; }));
-            let procesadas = 0;
-
-            for (let i = 0; i < coleccionRutas.length; i++) {
-                const r = coleccionRutas[i];
-                for (const p of r.paradas) {
-                    if (!p.coordenadasAbordaje) {
-                        procesadas++;
-                        bar.innerText = `🔍 (${procesadas}/${totalParadasPendientes}) Geocodificando: ${p.referenciaOriginal || p.callePrincipal}...`;
-                        
-                        const geo = await geocodificarParada(p, r.municipio, r.estado || estadoDefecto);
-                        p.coordenadasAbordaje = geo.coords;
-                        p.estadoGeocodificacion = geo.origen;
-
-                        if (geo.origen === "Nominatim Vial") {
-                            await new Promise(r => setTimeout(r, 1500));
-                        }
-                    }
-                }
-                coleccionRutas[i] = normalizarRutaParaInyeccion(r);
-            }
-
-            bar.classList.add("hidden");
-            btn.disabled = false;
-            await renderizarTablaYMapa();
-            alert("✅ Geocodificación paso a paso finalizada.");
-        }
-
-        async function geolocalizarRutaSeleccionada() {
-            if (rutaSeleccionadaFiltro === "TODAS") return ejecutarPaso2GeolocalizarTodas();
-            const idx = coleccionRutas.findIndex(r => r.nombreRuta === rutaSeleccionadaFiltro);
-            if (idx === -1) return;
-
-            const r = coleccionRutas[idx];
-            const btn = document.getElementById("btnPaso2RutaActual");
-            const bar = document.getElementById("progresoGeocodificacion");
-
-            btn.disabled = true;
-            bar.classList.remove("hidden");
-
-            const estadoDefecto = document.getElementById("estadoOperacionInput").value.trim() || "Nuevo León";
-            for (const p of r.paradas) {
-                if (!p.coordenadasAbordaje) {
-                    bar.innerText = `🔍 Geocodificando: ${p.referenciaOriginal || p.callePrincipal}...`;
-                    const geo = await geocodificarParada(p, r.municipio, r.estado || estadoDefecto);
-                    p.coordenadasAbordaje = geo.coords;
-                    p.estadoGeocodificacion = geo.origen;
-
-                    if (geo.origen === "Nominatim Vial") {
-                        await new Promise(r => setTimeout(r, 1500));
-                    }
-                }
-            }
-
-            coleccionRutas[idx] = normalizarRutaParaInyeccion(r);
-            bar.classList.add("hidden");
-            btn.disabled = false;
-            await renderizarTablaYMapa();
-        }
-
+        // =========================================================================
+        // 7. EDICIÓN EN VIVO DE PARADAS, ORDEN Y BUSCADOR EN MAPA
+        // =========================================================================
         function actualizarSelectRutas() {
             const select = document.getElementById("filtroRutaActiva");
-            select.innerHTML = '<option value="TODAS">-- Todas las Rutas (Vista Rápida) --</option>';
+            select.innerHTML = '<option value="TODAS">-- Todas las Rutas (Vista Consolidada) --</option>';
             coleccionRutas.forEach(r => {
-                select.innerHTML += `<option value="${escapeHtml(r.nombreRuta)}">${escapeHtml(r.nombreRuta)}</option>`;
+                select.innerHTML += `<option value="${escapeHtml(r.nombreRuta)}">${escapeHtml(r.nombreRuta)} (${r.paradas.length} paradas)</option>`;
             });
             rutaSeleccionadaFiltro = "TODAS";
         }
 
         function cambiarRutaActiva(nombreRuta) {
             rutaSeleccionadaFiltro = nombreRuta;
-            renderizarTablaYMapa();
+            renderizarTablaYMapa(true);
+        }
+
+        function moverOrdenParada(nombreRuta, idx, delta) {
+            const rIdx = coleccionRutas.findIndex(x => x.nombreRuta === nombreRuta);
+            if (rIdx === -1) return;
+            const paradas = coleccionRutas[rIdx].paradas;
+            const nuevoIdx = idx + delta;
+            if (nuevoIdx < 0 || nuevoIdx >= paradas.length) return;
+
+            const temp = paradas[idx];
+            paradas[idx] = paradas[nuevoIdx];
+            paradas[nuevoIdx] = temp;
+            coleccionRutas[rIdx].trazadoVial = null;
+            coleccionRutas[rIdx] = normalizarRutaParaInyeccion(coleccionRutas[rIdx]);
+            renderizarTablaYMapa(false);
+        }
+
+        function eliminarParada(nombreRuta, idx) {
+            const rIdx = coleccionRutas.findIndex(x => x.nombreRuta === nombreRuta);
+            if (rIdx === -1) return;
+            coleccionRutas[rIdx].paradas.splice(idx, 1);
+            coleccionRutas[rIdx].trazadoVial = null;
+            coleccionRutas[rIdx] = normalizarRutaParaInyeccion(coleccionRutas[rIdx]);
+            actualizarSelectRutas();
+            renderizarTablaYMapa(false);
+        }
+
+        function agregarParadaManual() {
+            if (coleccionRutas.length === 0) {
+                const empresa = document.getElementById("empresaValidacionIA").value.trim() || "General";
+                const estado = document.getElementById("estadoOperacionInput").value.trim() || "Nuevo León";
+                coleccionRutas.push(normalizarRutaParaInyeccion({
+                    nombreRuta: "RUTA NUEVA 1",
+                    empresaDestino: empresa,
+                    municipio: "General",
+                    estado: estado,
+                    paradas: []
+                }));
+                actualizarSelectRutas();
+            }
+
+            const targetRuta = rutaSeleccionadaFiltro === "TODAS"
+                ? coleccionRutas[0]
+                : coleccionRutas.find(r => r.nombreRuta === rutaSeleccionadaFiltro) || coleccionRutas[0];
+
+            targetRuta.paradas.push({
+                numeroParada: targetRuta.paradas.length + 1,
+                referenciaOriginal: `Parada #${targetRuta.paradas.length + 1}`,
+                cruceVialEnriquecido: "",
+                callePrincipal: "",
+                cruceInterseccion: "",
+                municipioParada: targetRuta.municipio || "General",
+                coordenadasAbordaje: "",
+                estadoGeocodificacion: "Manual",
+                horarios: [{ etiquetaTurno: "Día", formatoCivil: "Día: 06:00", formatoMilitar: "06:00" }]
+            });
+            targetRuta.trazadoVial = null;
+            const rIdx = coleccionRutas.findIndex(r => r.nombreRuta === targetRuta.nombreRuta);
+            coleccionRutas[rIdx] = normalizarRutaParaInyeccion(targetRuta);
+            actualizarSelectRutas();
+            renderizarTablaYMapa(false);
         }
 
         function actualizarReferenciaParada(nombreRuta, numParada, valor) {
             const r = coleccionRutas.find(x => x.nombreRuta === nombreRuta);
-            if (r) {
-                const p = r.paradas.find(item => item.numeroParada === numParada);
-                if (p) {
-                    p.referenciaOriginal = valor.trim();
-                    document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
-                }
+            const p = r?.paradas.find(item => item.numeroParada === numParada);
+            if (p) {
+                p.referenciaOriginal = valor.trim();
+                document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
             }
         }
 
         function actualizarMunicipioParada(nombreRuta, numParada, valor) {
             const r = coleccionRutas.find(x => x.nombreRuta === nombreRuta);
-            if (r) {
-                const p = r.paradas.find(item => item.numeroParada === numParada);
-                if (p) {
-                    p.municipioParada = valor.trim();
-                    document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
-                }
+            const p = r?.paradas.find(item => item.numeroParada === numParada);
+            if (p) {
+                p.municipioParada = valor.trim();
+                document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
             }
         }
 
         function actualizarCruceParada(nombreRuta, numParada, valor) {
             const r = coleccionRutas.find(x => x.nombreRuta === nombreRuta);
-            if (r) {
-                const p = r.paradas.find(item => item.numeroParada === numParada);
-                if (p) {
-                    p.cruceVialEnriquecido = valor.trim();
-                    document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
-                }
+            const p = r?.paradas.find(item => item.numeroParada === numParada);
+            if (p) {
+                p.cruceInterseccion = valor.trim();
+                p.cruceVialEnriquecido = valor.trim();
+                document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
             }
         }
 
         function actualizarHorariosTexto(nombreRuta, numParada, valor) {
             const r = coleccionRutas.find(x => x.nombreRuta === nombreRuta);
-            if (r) {
-                const p = r.paradas.find(item => item.numeroParada === numParada);
-                if (p) {
-                    p.horarios = parsearHorariosDesdeDescripcion(valor);
-                    document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
-                }
+            const p = r?.paradas.find(item => item.numeroParada === numParada);
+            if (p) {
+                p.horarios = parsearHorariosDesdeDescripcion(valor);
+                document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
+                if (etiquetasHorariosActivas) renderizarTablaYMapa(false);
             }
         }
 
-        function actualizarCoordManual(nombreRuta, numParada, nuevaCoord) {
+        function actualizarCoordManual(nombreRuta, numParada, nuevaCoord, reRender = true) {
             const r = coleccionRutas.find(x => x.nombreRuta === nombreRuta);
-            if (r) {
-                const p = r.paradas.find(item => item.numeroParada === numParada);
-                if (p) {
-                    p.coordenadasAbordaje = nuevaCoord.trim();
-                    p.estadoGeocodificacion = nuevaCoord.trim() ? "Ajuste Manual" : "Sin Geocodificar";
-                    aprenderYGuardarEnGeocatalogo(p.referenciaOriginal, p.municipioParada || r.municipio, nuevaCoord, r.estado);
-                    renderizarTablaYMapa();
+            const p = r?.paradas.find(item => item.numeroParada === numParada);
+            if (p) {
+                p.coordenadasAbordaje = nuevaCoord.trim();
+                p.estadoGeocodificacion = nuevaCoord.trim() ? "Ajuste Manual" : "Sin Geocodificar";
+                r.trazadoVial = null;
+                aprenderYGuardarEnGeocatalogo(p.referenciaOriginal, p.municipioParada || r.municipio, nuevaCoord, r.estado);
+                document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
+                if (reRender) renderizarTablaYMapa(false);
+            }
+        }
+
+        function auditarPuntoEnMapa(idCompuesta, lat, lng) {
+            if (!mapObj || isNaN(lat) || isNaN(lng)) return;
+            document.getElementById('mapaPreCommit')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            mapObj.flyTo([lat, lng], 17, { duration: 0.8 });
+            setTimeout(() => {
+                diccionarioMarcadores[idCompuesta]?.openPopup();
+            }, 450);
+        }
+
+        async function buscarEnMapaUniversal() {
+            const query = document.getElementById("inputBusquedaMapaUniversal").value.trim();
+            const estadoDefecto = document.getElementById("estadoOperacionInput").value.trim() || "Nuevo León";
+            const btn = document.getElementById("btnBuscarMapaUniversal");
+
+            if (!query) {
+                notificarM6("Escribe una calle, cruce o pega coordenadas (Lat, Lng).", "warn");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i>`;
+
+            try {
+                const partes = query.split(",");
+                if (partes.length === 2 && !isNaN(parseFloat(partes[0])) && !isNaN(parseFloat(partes[1]))) {
+                    colocarPinManualEnMapa(parseFloat(partes[0]).toFixed(6), parseFloat(partes[1]).toFixed(6), "Coordenadas directas");
+                    return;
                 }
+
+                const url = `[https://nominatim.openstreetmap.org/search?format=json&q=$](https://nominatim.openstreetmap.org/search?format=json&q=$){encodeURIComponent(`${query}, ${estadoDefecto}, Mexico`)}&countrycodes=mx&limit=1`;
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                const data = await res.json();
+                if (data && data.length > 0) {
+                    colocarPinManualEnMapa(parseFloat(data[0].lat).toFixed(6), parseFloat(data[0].lon).toFixed(6), data[0].display_name);
+                } else {
+                    notificarM6("No se encontró ubicación exacta para esa búsqueda.", "warn");
+                }
+            } catch (err) {
+                notificarM6("Error buscando ubicación: " + err.message, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fas fa-magnifying-glass-location"></i> Ubicar`;
+            }
+        }
+
+        function colocarPinManualEnMapa(lat, lng, descripcion) {
+            if (pinBuscadorManual && mapObj.hasLayer(pinBuscadorManual)) {
+                mapObj.removeLayer(pinBuscadorManual);
+            }
+
+            mapObj.flyTo([lat, lng], 17, { duration: 0.9 });
+
+            let opcionesSelect = "";
+            coleccionRutas.forEach(r => {
+                r.paradas.forEach(p => {
+                    opcionesSelect += `<option value="${escapeHtml(r.nombreRuta)}||${p.numeroParada}">${escapeHtml(r.nombreRuta)} - #${p.numeroParada} (${escapeHtml(p.referenciaOriginal)})</option>`;
+                });
+            });
+
+            pinBuscadorManual = L.marker([lat, lng], {
+                icon: crearIconoLagrimaGPS("🎯", "#f43f5e"),
+                draggable: true
+            }).addTo(mapObj);
+
+            const htmlAsignacion = coleccionRutas.length > 0
+                ? `<div class="pt-2 border-t border-slate-700 space-y-1.5">
+                       <label class="block text-[10px] text-slate-400 font-bold uppercase">Asignar coordenada a parada:</label>
+                       <select id="selectParadaAsignar" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white">
+                           ${opcionesSelect}
+                       </select>
+                       <button type="button" onclick="asignarCoordenadaBuscadorAParada('${lat}', '${lng}')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-1.5 px-2 rounded-lg text-xs transition">
+                           ✅ Asignar a Parada
+                       </button>
+                   </div>`
+                : `<p class="text-[10px] text-amber-300 font-mono">Carga o crea una ruta para vincular este punto.</p>`;
+
+            pinBuscadorManual.bindPopup(`
+                <div class="font-sans text-xs space-y-1.5 p-1" style="min-width: 230px;">
+                    <b class="text-rose-400 font-bold">🎯 Punto Seleccionado</b>
+                    <p class="text-slate-300 text-[11px] leading-tight">${escapeHtml(descripcion)}</p>
+                    <div class="font-mono text-emerald-400 font-bold bg-slate-900 px-2 py-1 rounded text-center">${lat}, ${lng}</div>
+                    ${htmlAsignacion}
+                </div>
+            `).openPopup();
+        }
+
+        function asignarCoordenadaBuscadorAParada(lat, lng) {
+            const select = document.getElementById("selectParadaAsignar");
+            if (!select) return;
+            const [nombreRuta, numStr] = select.value.split("||");
+            const numParada = parseInt(numStr, 10);
+            actualizarCoordManual(nombreRuta, numParada, `${lat}, ${lng}`, true);
+            if (pinBuscadorManual) mapObj.removeLayer(pinBuscadorManual);
+            notificarM6(`Coordenada asignada a Parada #${numParada} (${nombreRuta}).`, "ok");
+        }
+
+        // =========================================================================
+        // 8. PERSISTENCIA EN FIREBASE (rutas/{empresaKey}/{idRuta})
+        // =========================================================================
+        async function importarRutasDesdeFirebase() {
+            const empresaNombre = document.getElementById("empresaValidacionIA").value.trim();
+            if (!empresaNombre) {
+                notificarM6("Selecciona una empresa cliente para descargar sus rutas.", "warn");
+                return;
+            }
+
+            const metaEmp = resolverEmpresaCanonica(empresaNombre);
+            const empresaKey = metaEmp.empresaKey;
+
+            try {
+                const snapRoot = await get(ref(db, "rutas"));
+                const allRutas = snapRoot.val() || {};
+                const rutasData = {};
+
+                Object.entries(allRutas).forEach(([kNodo, nodoVal]) => {
+                    if (!nodoVal || typeof nodoVal !== 'object') return;
+                    if (sanitizarKey(kNodo) === empresaKey) {
+                        const subPool = (nodoVal.rutas && typeof nodoVal.rutas === 'object' && !Array.isArray(nodoVal.rutas))
+                            ? nodoVal.rutas
+                            : nodoVal;
+                        Object.assign(rutasData, subPool);
+                    }
+                });
+
+                if (Object.keys(rutasData).length === 0) {
+                    notificarM6(`No hay rutas guardadas aún para "${metaEmp.nombreComercial}" (nodo: ${empresaKey}).`, "warn");
+                    return;
+                }
+
+                coleccionRutas = [];
+                Object.entries(rutasData).forEach(([idR, r]) => {
+                    if (!r || typeof r !== 'object') return;
+                    let paradasNormalizadas = [];
+                    if (Array.isArray(r.paradas) && r.paradas.length > 0) {
+                        paradasNormalizadas = r.paradas.map((p, idx) => ({
+                            numeroParada: p.numeroParada || (idx + 1),
+                            referenciaOriginal: p.referenciaOriginal || p.nombre || "",
+                            cruceVialEnriquecido: p.cruceVialEnriquecido || "",
+                            callePrincipal: p.callePrincipal || "",
+                            cruceInterseccion: p.cruceInterseccion || "",
+                            referenciaComercio: p.referenciaComercio || "",
+                            coloniaFraccionamiento: p.coloniaFraccionamiento || "",
+                            municipioParada: p.municipioParada || r.municipio || "General",
+                            coordenadasAbordaje: p.coordenadasAbordaje || "",
+                            estadoGeocodificacion: p.coordenadasAbordaje ? "Exacta" : "Sin Geocodificar",
+                            horarios: p.horarios || []
+                        }));
+                    } else if (r.puntosAbordaje) {
+                        paradasNormalizadas = r.puntosAbordaje.split(",").map((pto, idx) => ({
+                            numeroParada: idx + 1,
+                            referenciaOriginal: pto.trim(),
+                            cruceVialEnriquecido: pto.trim(),
+                            callePrincipal: pto.trim(),
+                            cruceInterseccion: "",
+                            municipioParada: r.municipio || "General",
+                            coordenadasAbordaje: (idx === 0) ? (r.coordenadasAbordaje || "") : "",
+                            estadoGeocodificacion: (idx === 0 && r.coordenadasAbordaje) ? "Exacta" : "Sin Geocodificar",
+                            horarios: []
+                        }));
+                    }
+
+                    coleccionRutas.push(normalizarRutaParaInyeccion({
+                        ...r,
+                        idRuta: idR,
+                        empresaDestino: metaEmp.nombreComercial,
+                        paradas: paradasNormalizadas
+                    }));
+                });
+
+                actualizarSelectRutas();
+                await renderizarTablaYMapa(true);
+                notificarM6(`Descargadas ${coleccionRutas.length} ruta(s) de "${metaEmp.nombreComercial}" desde Firebase.`, "ok");
+            } catch (err) {
+                notificarM6("Error descargando rutas: " + err.message, "error");
             }
         }
 
         async function guardarParadaIndividualAFirebase(nombreRuta, numParada) {
             const r = coleccionRutas.find(x => x.nombreRuta === nombreRuta);
             if (!r) return;
-
             const pIdx = r.paradas.findIndex(item => item.numeroParada === numParada);
             if (pIdx === -1) return;
 
@@ -1471,169 +2281,62 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                 if (paradaObj.coordenadasAbordaje) {
                     await aprenderYGuardarEnGeocatalogo(paradaObj.referenciaOriginal, paradaObj.municipioParada || rutaNorm.municipio, paradaObj.coordenadasAbordaje, rutaNorm.estado);
                 }
-                alert("✅ Parada individual guardada en Firebase (Nodo: " + rutaNorm.empresaKey + ").");
+                notificarM6(`Parada #${numParada} (${paradaObj.referenciaOriginal}) guardada en Firebase.`, "ok");
             } catch (err) {
-                alert("Error: " + err.message);
+                notificarM6("Error guardando parada: " + err.message, "error");
             }
-        }
-
-        function auditarPuntoEnMapa(idCompuesta, lat, lng) {
-            if (!mapObj || isNaN(lat) || isNaN(lng)) return;
-            const contenedor = document.getElementById('mapaPreCommit');
-            if (contenedor) contenedor.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-            mapObj.flyTo([lat, lng], 17, { duration: 0.8 });
-            setTimeout(() => {
-                if (diccionarioMarcadores[idCompuesta]) diccionarioMarcadores[idCompuesta].openPopup();
-            }, 450);
-        }
-
-        async function renderizarTablaYMapa() {
-            const tbody = document.getElementById("tbodyPuntos");
-            tbody.innerHTML = "";
-            markersGroup.clearLayers();
-            polylineGroup.clearLayers();
-            diccionarioMarcadores = {};
-
-            asfaltoTrazadoActivo = false;
-            const btnAsfalto = document.getElementById("btnTrazarAsfalto");
-            const lblAsfalto = document.getElementById("lblBtnTrazarAsfalto");
-            if (btnAsfalto) btnAsfalto.className = "bg-cyber-amber/20 hover:bg-cyber-amber/40 text-cyber-amber border border-cyber-amber/40 px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm";
-            if (lblAsfalto) lblAsfalto.innerText = "Trazar Asfalto (OSRM)";
-
-            const rutasFiltradas = rutaSeleccionadaFiltro === "TODAS" 
-                ? coleccionRutas 
-                : coleccionRutas.filter(r => r.nombreRuta === rutaSeleccionadaFiltro);
-
-            document.getElementById("badgeRutasCount").innerText = coleccionRutas.length + " Rutas";
-
-            if (rutasFiltradas.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-slate-500 font-mono">No hay rutas cargadas.</td></tr>';
-                return;
-            }
-
-            const latLngsGlobales = [];
-            const fragment = document.createDocumentFragment();
-
-            for (let rIdx = 0; rIdx < rutasFiltradas.length; rIdx++) {
-                const ruta = rutasFiltradas[rIdx];
-                const indiceColorGlobal = coleccionRutas.findIndex(cr => cr.nombreRuta === ruta.nombreRuta);
-                const colorRutaActual = obtenerColorPorRutaIndex(indiceColorGlobal >= 0 ? indiceColorGlobal : rIdx);
-
-                ruta.paradas.forEach((parada) => {
-                    const coords = (parada.coordenadasAbordaje || "").split(",");
-                    const lat = parseFloat(coords[0]);
-                    const lng = parseFloat(coords[1]);
-                    const valida = !isNaN(lat) && !isNaN(lng);
-                    const idCompuesta = ruta.nombreRuta + "_" + parada.numeroParada;
-
-                    if (valida) {
-                        latLngsGlobales.push([lat, lng]);
-
-                        const marker = L.marker([lat, lng], {
-                            icon: crearIconoLagrimaGPS(parada.numeroParada, colorRutaActual),
-                            title: ruta.nombreRuta + " - #" + parada.numeroParada
-                        }).addTo(markersGroup);
-
-                        diccionarioMarcadores[idCompuesta] = marker;
-
-                        marker.bindPopup(`
-                            <div class="font-sans text-xs space-y-1.5 p-1" style="min-width: 220px;">
-                                <div class="flex items-center justify-between border-b border-slate-700 pb-1">
-                                    <span class="font-bold text-white uppercase text-[11px]">${escapeHtml(ruta.nombreRuta)}</span>
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold font-mono text-slate-950" style="background-color: ${colorRutaActual};">
-                                        #${parada.numeroParada}
-                                    </span>
-                                </div>
-                                <p class="text-slate-200"><b>Referencia:</b> ${escapeHtml(parada.referenciaOriginal || 'Sin nombre')}</p>
-                                <p class="text-slate-400 text-[11px]"><b>Municipio:</b> ${escapeHtml(parada.municipioParada || ruta.municipio || 'General')}</p>
-                                <p class="text-slate-400 text-[11px]"><b>Cruce:</b> ${escapeHtml(parada.cruceInterseccion || parada.cruceVialEnriquecido || 'Sin especificar')}</p>
-                                <div class="font-mono text-emerald-400 font-bold bg-slate-900 px-2 py-1 rounded text-center">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
-                                <div class="text-[10px] text-cyber-cyan font-mono text-right pt-0.5">Origen: ${escapeHtml(parada.estadoGeocodificacion || 'Manual')}</div>
-                            </div>
-                        `);
-                    }
-
-                    const textoHorarios = (parada.horarios || []).map(h => h.formatoCivil).join(" | ");
-                    const tr = document.createElement("tr");
-                    tr.className = "hover:bg-slate-800/40 border-b border-cyber-border/40 text-slate-300";
-
-                    let botonAuditar = valida ? 
-                        `<button type="button" onclick="auditarPuntoEnMapa('${escapeHtml(idCompuesta)}', ${lat}, ${lng})" title="Auditar en mapa" class="btn-audit-press inline-flex items-center justify-center bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/50 text-cyber-cyan px-2.5 py-1.5 rounded-md text-xs font-bold">
-                            <span>🎯 Ver</span>
-                        </button>` : `<span class="text-[10px] text-slate-500 font-mono italic">Sin GPS</span>`;
-
-                    tr.innerHTML = `
-                        <td class="p-2.5 whitespace-nowrap">
-                            <div class="flex items-center gap-2">
-                                <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0 shadow-sm" style="background-color: ${colorRutaActual};"></span>
-                                <span class="font-bold text-white">${escapeHtml(ruta.nombreRuta)}</span>
-                            </div>
-                            <div class="text-[10px] font-mono font-bold ml-4.5" style="color: ${colorRutaActual};">Parada #${parada.numeroParada}</div>
-                        </td>
-                        <td class="p-2.5">
-                            <input type="text" value="${escapeHtml(parada.referenciaOriginal || '')}" onchange="actualizarReferenciaParada('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Referencia" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-cyber-accent mb-1">
-                            <div class="grid grid-cols-2 gap-1">
-                                <input type="text" value="${escapeHtml(parada.cruceInterseccion || parada.cruceVialEnriquecido || '')}" onchange="actualizarCruceParada('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Cruce vial" class="bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-400 focus:outline-none">
-                                <input type="text" value="${escapeHtml(parada.municipioParada || ruta.municipio || '')}" onchange="actualizarMunicipioParada('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Municipio" class="bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-[11px] text-cyber-cyan focus:outline-none">
-                            </div>
-                        </td>
-                        <td class="p-2.5 font-mono">
-                            <input type="text" value="${escapeHtml(textoHorarios)}" onchange="actualizarHorariosTexto('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Ej: Día: 05:40 | Noche: 17:40" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-cyber-amber focus:outline-none">
-                        </td>
-                        <td class="p-2.5 font-mono">
-                            <input type="text" value="${escapeHtml(parada.coordenadasAbordaje || '')}" onchange="actualizarCoordManual('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada}, this.value)" placeholder="Lat, Lng" class="w-full bg-cyber-bg border border-slate-700 rounded px-2 py-1 text-xs text-cyber-cyan focus:outline-none">
-                        </td>
-                        <td class="p-2.5 text-center whitespace-nowrap space-x-1.5">
-                            ${botonAuditar}
-                            <button type="button" onclick="guardarParadaIndividualAFirebase('${escapeHtml(ruta.nombreRuta)}', ${parada.numeroParada})" title="Guardar parada en Firebase" class="btn-audit-press inline-flex items-center justify-center bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-400 px-2.5 py-1.5 rounded-md text-xs font-bold">
-                                <span>💾</span>
-                            </button>
-                        </td>`;
-                    fragment.appendChild(tr);
-                });
-            }
-
-            tbody.appendChild(fragment);
-            document.getElementById("badgeDistanciaTotal").innerText = "Bajo Demanda";
-            document.getElementById("jsonOutputViewer").value = JSON.stringify(coleccionRutas, null, 2);
-
-            if (latLngsGlobales.length > 0) mapObj.fitBounds(latLngsGlobales, { padding: [35, 35] });
         }
 
         async function inyectarRutaSeleccionadaAFirebase() {
-            if (rutaSeleccionadaFiltro === "TODAS") return alert("⚠️ Selecciona una ruta específica en el selector de bloque.");
+            if (rutaSeleccionadaFiltro === "TODAS") {
+                notificarM6("Selecciona una ruta específica en el selector 'Ruta Activa' o usa 'Subir Todas'.", "warn");
+                return;
+            }
             const ruta = coleccionRutas.find(r => r.nombreRuta === rutaSeleccionadaFiltro);
             if (!ruta) return;
 
             const btn = document.getElementById("btnSubirRutaActual");
             btn.disabled = true;
-            btn.innerHTML = "<span>⏳</span> Subiendo...";
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Subiendo...`;
 
             try {
                 const rutaNorm = normalizarRutaParaInyeccion(ruta);
                 await set(ref(db, `rutas/${rutaNorm.empresaKey}/${rutaNorm.idRuta}`), rutaNorm);
-                
+
                 for (const p of rutaNorm.paradas) {
                     if (p.coordenadasAbordaje) {
                         await aprenderYGuardarEnGeocatalogo(p.referenciaOriginal, p.municipioParada || rutaNorm.municipio, p.coordenadasAbordaje, rutaNorm.estado);
                     }
                 }
 
-                alert(`✅ Ruta "${ruta.nombreRuta}" guardada exitosamente en Firebase (Nodo: [${rutaNorm.empresaKey}]).`);
+                await push(ref(db, "modulo_7_logs"), {
+                    modulo: "M6_MOTOR_TRANSPORTE",
+                    evento: "INYECCION_RUTA_CANONICA",
+                    empresa: rutaNorm.empresaDestino,
+                    ruta: rutaNorm.nombreRuta,
+                    paradasCount: rutaNorm.paradas.length,
+                    ejecutadoPor: usuarioSesion.nombre,
+                    timestamp: serverTimestamp()
+                });
+
+                notificarM6(`Ruta "${ruta.nombreRuta}" publicada en rutas/${rutaNorm.empresaKey}/${rutaNorm.idRuta} (disponible ya en M3 y M9).`, "ok");
             } catch (err) {
-                alert("Error: " + err.message);
+                notificarM6("Error subiendo ruta: " + err.message, "error");
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = "💾 Subir Bloque";
+                btn.innerHTML = `<i class="fas fa-upload"></i> Subir Ruta`;
             }
         }
 
         async function inyectarTodoAFirebase() {
-            if (coleccionRutas.length === 0) return alert("⚠️ No hay rutas para inyectar.");
+            if (coleccionRutas.length === 0) {
+                notificarM6("No hay rutas en memoria para subir.", "warn");
+                return;
+            }
+
             const btn = document.getElementById("btnSubirTodo");
             btn.disabled = true;
-            btn.innerHTML = "<span>⏳</span> Inyectando...";
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Subiendo...`;
 
             try {
                 for (const ruta of coleccionRutas) {
@@ -1646,33 +2349,41 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                         }
                     }
                 }
-                alert(`✅ Se inyectaron ${coleccionRutas.length} rutas a Firebase bajo formato continuo canónico.`);
+
+                await push(ref(db, "modulo_7_logs"), {
+                    modulo: "M6_MOTOR_TRANSPORTE",
+                    evento: "INYECCION_MASIVA_RUTAS",
+                    cantidadRutas: coleccionRutas.length,
+                    ejecutadoPor: usuarioSesion.nombre,
+                    timestamp: serverTimestamp()
+                });
+
+                notificarM6(`✅ ${coleccionRutas.length} ruta(s) sincronizadas en Firebase. Listas para asignarse a candidatos.`, "ok");
             } catch (err) {
-                alert("Error masivo: " + err.message);
+                notificarM6("Error en carga masiva: " + err.message, "error");
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = "⚡ Subir Todas";
+                btn.innerHTML = `<i class="fas fa-bolt"></i> Subir Todas`;
             }
         }
 
-        // UNIFICADOR Y PURGADOR DE RUTAS VIEJAS EN FIREBASE PARA LA EMPRESA SELECCIONADA
         async function purgarYSanitizarFirebase() {
             const empresaNombre = document.getElementById("empresaValidacionIA").value.trim();
-            if (!empresaNombre) return alert("⚠️ Selecciona una empresa en la lista.");
-
-            const confirmar = confirm(`¿Deseas unificar ramas viejas (con guiones/espacios) y sanear las rutas de "${empresaNombre}" hacia su nodo continuo canónico en Firebase?`);
-            if (!confirmar) return;
+            if (!empresaNombre) {
+                notificarM6("Selecciona una empresa cliente para unificar sus nodos en Firebase.", "warn");
+                return;
+            }
 
             const btn = document.getElementById("btnLimpiarServidor");
             btn.disabled = true;
-            btn.innerHTML = "<span>⏳</span> Unificando...";
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Unificando...`;
 
             const metaEmp = resolverEmpresaCanonica(empresaNombre);
             const empresaKey = metaEmp.empresaKey;
 
             try {
                 const snapRoot = await get(ref(db, "rutas"));
-                if (!snapRoot.exists()) return alert("No hay rutas registradas en Firebase.");
+                if (!snapRoot.exists()) return;
 
                 const allRutas = snapRoot.val();
                 const dataRutasConsolidada = {};
@@ -1685,115 +2396,105 @@ Devuelve EXCLUSIVAMENTE un JSON válido con este esquema:
                             ? nodoVal.rutas
                             : nodoVal;
                         Object.assign(dataRutasConsolidada, subPool);
-                        if (kNodo !== empresaKey) {
-                            ramasAEliminar.push(kNodo);
-                        }
+                        if (kNodo !== empresaKey) ramasAEliminar.push(kNodo);
                     }
                 });
 
                 if (Object.keys(dataRutasConsolidada).length === 0) {
-                    return alert("No hay rutas registradas para esta empresa en el nodo [" + empresaKey + "].");
+                    notificarM6(`No se encontraron ramas duplicadas para ${empresaNombre}.`, "info");
+                    return;
                 }
 
-                const limpiarTextoPuro = (str) => (!str || typeof str !== 'string') ? "" : str.replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1').replace(/[\[\]\(\)\{\}\<\>\$\*]/g, ' ').replace(/\s+/g, ' ').trim();
                 const rutasSaneadas = {};
-
                 Object.entries(dataRutasConsolidada).forEach(([idRuta, r]) => {
                     if (!r || typeof r !== 'object') return;
-                    const paradasLimpias = (r.paradas || []).map((p, idx) => {
-                        let coordsValidadas = "";
-                        if (p.coordenadasAbordaje && typeof p.coordenadasAbordaje === 'string') {
-                            const partes = p.coordenadasAbordaje.split(",");
-                            if (partes.length === 2) {
-                                const lat = parseFloat(partes[0].trim());
-                                const lng = parseFloat(partes[1].trim());
-                                if (!isNaN(lat) && !isNaN(lng)) coordsValidadas = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-                            }
-                        }
-
-                        return {
-                            numeroParada: p.numeroParada || (idx + 1),
-                            referenciaOriginal: limpiarTextoPuro(p.referenciaOriginal || p.nombre || ""),
-                            cruceVialEnriquecido: limpiarTextoPuro(p.cruceVialEnriquecido || ""),
-                            callePrincipal: limpiarTextoPuro(p.callePrincipal || ""),
-                            cruceInterseccion: limpiarTextoPuro(p.cruceInterseccion || ""),
-                            referenciaComercio: limpiarTextoPuro(p.referenciaComercio || ""),
-                            coloniaFraccionamiento: limpiarTextoPuro(p.coloniaFraccionamiento || ""),
-                            municipioParada: limpiarTextoPuro(p.municipioParada || r.municipio || "General"),
-                            coordenadasAbordaje: coordsValidadas,
-                            estadoGeocodificacion: coordsValidadas ? (p.estadoGeocodificacion || "Exacta") : "Sin Geocodificar",
-                            horarios: Array.isArray(p.horarios) ? p.horarios : []
-                        };
-                    });
-
-                    rutasSaneadas[idRuta] = {
+                    const norm = normalizarRutaParaInyeccion({
                         ...r,
-                        idRuta: idRuta,
-                        nombreRuta: limpiarTextoPuro(r.nombreRuta || idRuta),
-                        empresaDestino: metaEmp.nombreComercial,
-                        empresaKey: empresaKey,
-                        municipio: limpiarTextoPuro(r.municipio || "General"),
-                        estado: limpiarTextoPuro(r.estado || "Nuevo León"),
-                        paradas: paradasLimpias,
-                        trazadoVial: Array.isArray(r.trazadoVial) ? r.trazadoVial : null,
-                        fechaSaneamiento: new Date().toISOString()
-                    };
+                        idRuta,
+                        empresaDestino: metaEmp.nombreComercial
+                    });
+                    rutasSaneadas[norm.idRuta] = norm;
                 });
 
                 const updatesBatch = {};
                 updatesBatch[`rutas/${empresaKey}`] = rutasSaneadas;
-                ramasAEliminar.forEach(ramaVieja => {
-                    updatesBatch[`rutas/${ramaVieja}`] = null;
-                });
+                ramasAEliminar.forEach(ramaVieja => { updatesBatch[`rutas/${ramaVieja}`] = null; });
 
                 await update(ref(db), updatesBatch);
-                alert(`✅ Servidor unificado y purgado exitosamente bajo el nodo [${empresaKey}]. Ramas viejas eliminadas: ${ramasAEliminar.length}.`);
+                notificarM6(`Nodos consolidados bajo rutas/${empresaKey}. Ramas redundantes eliminadas: ${ramasAEliminar.length}.`, "ok");
                 await importarRutasDesdeFirebase();
             } catch (err) {
-                alert("Error: " + err.message);
+                notificarM6("Error unificando ramas: " + err.message, "error");
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = "<span>🧹</span> Unificar & Purgar";
+                btn.innerHTML = `<i class="fas fa-wand-sparkles"></i> Unificar`;
             }
         }
 
         function ejecutarSanitizacionMotor() {
             sessionStorage.removeItem("cache_m6_empresas");
-            cacheRutasOSRM.clear();
             cachePuntosCatalogoLocal.clear();
             cacheDeduplicacionSesion.clear();
+            coleccionRutas = [];
+            rutaSeleccionadaFiltro = "TODAS";
             if (markersGroup) markersGroup.clearLayers();
             if (polylineGroup) polylineGroup.clearLayers();
+            if (coberturaGroup) coberturaGroup.clearLayers();
+            actualizarSelectRutas();
+            renderizarTablaYMapa(false);
             cargarEmpresasDesdeCacheOFirebase();
-            alert("🧹 Memoria RAM liberada y caché restablecido.");
+            notificarM6("Memoria y cachés locales limpios. Motor reiniciado.", "info");
         }
 
         function copiarJsonAlPortapapeles() {
             const area = document.getElementById("jsonOutputViewer");
-            if (!area.value) return alert("No hay datos para copiar.");
-            area.select();
+            if (!area.value) {
+                notificarM6("No hay JSON generado todavía para copiar.", "warn");
+                return;
+            }
             navigator.clipboard.writeText(area.value);
-            alert("📋 JSON copiado al portapapeles.");
+            notificarM6("Esquema JSON copiado al portapapeles.", "ok");
         }
 
         function transformarArchivoABase64(file) {
             return new Promise((resolve, reject) => {
-                const reader = new FileReader(); 
+                const reader = new FileReader();
                 reader.readAsDataURL(file);
-                reader.onload = () => resolve(reader.result); 
+                reader.onload = () => resolve(reader.result);
                 reader.onerror = e => reject(e);
             });
         }
 
+        // Eventos Drag & Drop y Selector de Archivos
         const dropZone = document.getElementById("dropZone");
         const fileInput = document.getElementById("fileInput");
+
         fileInput.addEventListener("change", (e) => {
             if (e.target.files.length) {
-                document.getElementById("fileFeedback").innerHTML = Array.from(e.target.files).map(f => `<div>📄 ${escapeHtml(f.name)} (${(f.size / (1024 * 1024)).toFixed(2)} MB)</div>`).join('');
-                document.getElementById("fileFeedback").classList.remove("hidden");
+                const fb = document.getElementById("fileFeedback");
+                fb.innerHTML = Array.from(e.target.files)
+                    .map(f => `<div><i class="fas fa-file-lines text-cyber-accent me-1"></i> ${escapeHtml(f.name)} (${(f.size / (1024 * 1024)).toFixed(2)} MB)</div>`)
+                    .join('');
+                fb.classList.remove("hidden");
             }
         });
+
         dropZone.addEventListener("click", () => fileInput.click());
+        dropZone.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            dropZone.classList.add("border-cyber-accent", "bg-cyber-cardAlt");
+        });
+        dropZone.addEventListener("dragleave", () => {
+            dropZone.classList.remove("border-cyber-accent", "bg-cyber-cardAlt");
+        });
+        dropZone.addEventListener("drop", (e) => {
+            e.preventDefault();
+            dropZone.classList.remove("border-cyber-accent", "bg-cyber-cardAlt");
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                fileInput.dispatchEvent(new Event("change"));
+            }
+        });
     </script>
 </body>
 </html>
