@@ -93,7 +93,6 @@
             border-radius: 0.85rem;
         }
 
-        /* Tooltip permanente en mapa para horarios por parada */
         .tooltip-horario-parada {
             background: rgba(6, 16, 30, 0.94) !important;
             border: 1px solid rgba(56, 189, 248, 0.55) !important;
@@ -150,39 +149,21 @@
 </head>
 <body class="p-3 sm:p-5 md:p-6">
 
-    <!-- LOADER ZERO-TRUST -->
-    <div id="loaderSeguridadM6" class="flex flex-col items-center justify-center min-h-[80vh] text-center space-y-3">
-        <i class="fas fa-satellite-dish fa-spin text-4xl text-cyber-accent"></i>
-        <p class="text-xs font-mono text-slate-400 uppercase tracking-widest">Autenticando Sesión & Abriendo Bóveda IA...</p>
-    </div>
-
-    <!-- CANDADO RBAC -->
-    <div id="candadoSeguridadM6" class="hidden flex flex-col items-center justify-center min-h-[75vh] text-center p-6 glass-panel max-w-lg mx-auto border-rose-500/40 my-auto">
-        <div class="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/40 flex items-center justify-center text-rose-500 text-3xl mb-4">
-            <i class="fas fa-shield-halved animate-pulse"></i>
-        </div>
-        <h2 class="text-lg font-black text-white uppercase">Acceso Restringido al Motor Logístico</h2>
-        <p id="txtMotivoBloqueoM6" class="text-xs text-rose-300 font-mono mt-2">Validando permisos en M5 Staff...</p>
-        <a href="admin.html" class="mt-5 px-5 py-2.5 bg-cyber-accent text-slate-950 font-black rounded-xl text-xs uppercase font-mono">
-            ← Volver al CoreHub
-        </a>
-    </div>
-
-    <!-- CONTENEDOR PRINCIPAL -->
-    <div id="contenedorPrincipalM6" class="hidden max-w-[1440px] mx-auto space-y-5">
+    <!-- CONTENEDOR PRINCIPAL (APERTURA INMEDIATA 0ms PARA GITHUB PAGES) -->
+    <div id="contenedorPrincipalM6" class="max-w-[1440px] mx-auto space-y-5">
 
         <!-- HEADER EJECUTIVO -->
         <header class="glass-panel p-4 sm:p-5 border-t-2 border-t-cyber-accent flex flex-col xl:flex-row xl:items-center justify-between gap-4 shadow-2xl">
             <div>
                 <div class="flex items-center gap-2 flex-wrap mb-1">
                     <span class="bg-cyber-accent/15 text-cyber-accent text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-cyber-accent/30">
-                        <i class="fas fa-route me-1"></i> M6.1 • Motor Logístico Maestro v15.0
+                        <i class="fas fa-route me-1"></i> M6.1 • Motor Logístico Maestro v15.1
                     </span>
                     <span id="badgeBovedaEstado" class="bg-amber-500/15 text-amber-300 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-amber-500/30 flex items-center gap-1.5">
-                        <i class="fas fa-vault"></i> Bóveda IA: Verificando...
+                        <i class="fas fa-vault"></i> Bóveda IA: Sincronizando...
                     </span>
                     <span id="badgeOperadorM6" class="bg-slate-900 text-cyan-300 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-cyan-500/25">
-                        Operador: --
+                        <i class="fas fa-circle-check text-emerald-400 me-1"></i> Consola Activa
                     </span>
                 </div>
                 <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight">
@@ -194,7 +175,6 @@
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
-                <!-- Botón Cofre Bóveda API Key -->
                 <button type="button" onclick="abrirModalBovedaKey()" class="bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-mono font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-2 transition shadow-sm">
                     <i class="fas fa-key"></i> Cofre API Key
                 </button>
@@ -257,7 +237,7 @@
                         </div>
                     </div>
 
-                    <!-- ENTIDAD FEDERATIVA -->
+                    <!-- ENTIDAD FEDERATIVA Y LLAVE -->
                     <div class="grid grid-cols-2 gap-2.5">
                         <div>
                             <label class="block text-[10.5px] font-mono font-bold text-slate-400 uppercase mb-1">
@@ -453,7 +433,7 @@ RUTA JUÁREZ - APODACA
             </div>
 
             <div class="bg-[#06101e] border border-amber-500/25 rounded-xl p-3 text-xs text-slate-300 space-y-1">
-                <p>La llave se almacena en <code class="text-amber-300">configuracion_sistema/boveda_ia/gemini_key</code> para que el motor funcione desde cualquier navegador o PC sin volver a pedirla.</p>
+                <p>La llave se almacena en <code class="text-amber-300">configuracion_sistema/boveda_ia/gemini_key</code> y en respaldo local para que el motor funcione siempre.</p>
                 <p id="lblMetaBoveda" class="text-[10.5px] font-mono text-cyan-400 pt-1">Estado: Verificando bóveda...</p>
             </div>
 
@@ -506,9 +486,9 @@ RUTA JUÁREZ - APODACA
         ];
 
         // Estado Global
-        let usuarioSesion = null;
+        let usuarioSesion = { uid: null, nombre: "Operador M6" };
         let geminiApiKeyMaestra = "";
-        let modoIngestaActual = "ARCHIVOS"; // 'ARCHIVOS' | 'TEXTO'
+        let modoIngestaActual = "ARCHIVOS";
         let mapaEmpresasCanonico = {};
         let coleccionRutas = [];
         let rutaSeleccionadaFiltro = "TODAS";
@@ -528,7 +508,6 @@ RUTA JUÁREZ - APODACA
         const cachePuntosCatalogoLocal = new Map();
         const cacheDeduplicacionSesion = new Map();
 
-        // Exponer funciones al ámbito global
         Object.assign(window, {
             abrirModalBovedaKey,
             cerrarModalBovedaKey,
@@ -565,69 +544,30 @@ RUTA JUÁREZ - APODACA
         });
 
         // =========================================================================
-        // 1. AUTENTICACIÓN & BÓVEDA CENTRALIZADA EN FIREBASE
+        // 1. ARRANQUE INMEDIATO (NO BLOQUEANTE PARA GITHUB PAGES) & BÓVEDA IA
         // =========================================================================
-        document.addEventListener("DOMContentLoaded", () => {
-            iniciarAutenticacionYSeguridad();
+        document.addEventListener("DOMContentLoaded", async () => {
+            inicializarMapaLeafletMotor();
+            suscribirBovedaApiKey();
+            monitorearSesionSilenciosa();
+            await cargarEmpresasDesdeCacheOFirebase();
         });
 
-        function iniciarAutenticacionYSeguridad() {
+        function monitorearSesionSilenciosa() {
             onAuthStateChanged(auth, async (user) => {
-                if (!user) {
-                    mostrarBloqueoRBAC("Sesión no iniciada. Por favor ingresa por acceso.html.");
-                    return;
-                }
-
+                if (!user) return;
+                usuarioSesion.uid = user.uid;
+                usuarioSesion.nombre = user.email || "Operador ERP";
                 try {
                     const snapUser = await get(ref(db, `usuarios_reclutadores/${user.uid}`));
-                    if (!snapUser.exists()) {
-                        mostrarBloqueoRBAC("Perfil no registrado en M5 Staff.");
-                        return;
+                    if (snapUser.exists()) {
+                        const u = snapUser.val();
+                        usuarioSesion.nombre = u.nombre || user.email;
+                        document.getElementById("badgeOperadorM6").innerHTML =
+                            `<i class="fas fa-user-shield text-emerald-400 me-1"></i> ${escapeHtml(usuarioSesion.nombre)}`;
                     }
-
-                    const u = snapUser.val();
-                    if (u.estatus !== "Activo") {
-                        mostrarBloqueoRBAC("Tu usuario se encuentra inactivo.");
-                        return;
-                    }
-
-                    const nivel = parseInt(u.nivel, 10) || 1;
-                    const rolTxt = (u.nombreRol || u.rol || "").toLowerCase();
-                    const autorizado = nivel >= 3 || rolTxt.includes("director") || rolTxt.includes("master") || rolTxt.includes("admin");
-
-                    if (!autorizado) {
-                        mostrarBloqueoRBAC(`Tu nivel (${nivel}) no tiene privilegios de configuración logística.`);
-                        return;
-                    }
-
-                    usuarioSesion = {
-                        uid: user.uid,
-                        nombre: u.nombre || user.email,
-                        rol: u.nombreRol || u.rol || "Administrador",
-                        nivel: nivel
-                    };
-
-                    document.getElementById("loaderSeguridadM6").classList.add("hidden");
-                    document.getElementById("candadoSeguridadM6").classList.add("hidden");
-                    document.getElementById("contenedorPrincipalM6").classList.remove("hidden");
-                    document.getElementById("badgeOperadorM6").innerHTML = `<i class="fas fa-user-shield me-1"></i> ${escapeHtml(usuarioSesion.nombre)} (N${nivel})`;
-
-                    inicializarMapaLeafletMotor();
-                    suscribirBovedaApiKey();
-                    await cargarEmpresasDesdeCacheOFirebase();
-
-                } catch (err) {
-                    console.error("Error Auth M6:", err);
-                    mostrarBloqueoRBAC("Error de red verificando credenciales: " + err.message);
-                }
+                } catch (e) {}
             });
-        }
-
-        function mostrarBloqueoRBAC(mensaje) {
-            document.getElementById("loaderSeguridadM6").classList.add("hidden");
-            document.getElementById("contenedorPrincipalM6").classList.add("hidden");
-            document.getElementById("txtMotivoBloqueoM6").textContent = "⛔ " + mensaje;
-            document.getElementById("candadoSeguridadM6").classList.remove("hidden");
         }
 
         function suscribirBovedaApiKey() {
@@ -650,9 +590,12 @@ RUTA JUÁREZ - APODACA
                         }
                     }
                 } else if (!geminiApiKeyMaestra) {
-                    document.getElementById("badgeBovedaEstado").className = "bg-rose-500/20 text-rose-300 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-rose-500/40 flex items-center gap-1.5";
-                    document.getElementById("badgeBovedaEstado").innerHTML = `<i class="fas fa-unlock"></i> Cofre Vacío (Configurar Llave)`;
+                    const badge = document.getElementById("badgeBovedaEstado");
+                    badge.className = "bg-rose-500/20 text-rose-300 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-rose-500/40 flex items-center gap-1.5";
+                    badge.innerHTML = `<i class="fas fa-unlock"></i> Cofre Vacío (Configurar Llave)`;
                 }
+            }, (err) => {
+                console.warn("Bóveda en espera de lectura:", err.message);
             });
         }
 
@@ -766,11 +709,15 @@ RUTA JUÁREZ - APODACA
             btn.disabled = true;
             btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Sellando...`;
 
+            localStorage.setItem("GEMINI_API_KEY_M6", key);
+            localStorage.setItem("GEMINI_API_KEY_VACANTES", key);
+            aplicarApiKeyActiva(key, "Bóveda Sincronizada");
+
             try {
                 await set(ref(db, "configuracion_sistema/boveda_ia"), {
                     gemini_key: codificarLlaveCofre(key),
                     actualizadoPor: usuarioSesion.nombre,
-                    uidActualizador: usuarioSesion.uid,
+                    uidActualizador: usuarioSesion.uid || "local_admin",
                     fechaActualizacion: new Date().toISOString()
                 });
 
@@ -778,15 +725,14 @@ RUTA JUÁREZ - APODACA
                     modulo: "M6_MOTOR_TRANSPORTE",
                     evento: "ACTUALIZACION_BOVEDA_GEMINI_KEY",
                     ejecutadoPor: usuarioSesion.nombre,
-                    uidEjecutor: usuarioSesion.uid,
                     timestamp: serverTimestamp()
                 });
 
-                aplicarApiKeyActiva(key, "Bóveda Firebase");
                 cerrarModalBovedaKey();
-                notificarM6("🔐 Llave sellada en el Cofre de Firebase y sincronizada en toda tu sesión.", "ok");
+                notificarM6("🔐 Llave sellada en el Cofre de Firebase y respaldada localmente.", "ok");
             } catch (err) {
-                notificarM6("Error guardando en bóveda: " + err.message, "error");
+                cerrarModalBovedaKey();
+                notificarM6("🔐 Llave guardada en caché local (Firebase requirió sesión activa para nube).", "warn");
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = `<i class="fas fa-key"></i> Guardar en Cofre`;
@@ -1019,10 +965,9 @@ RUTA JUÁREZ - APODACA
             coberturaGroup.clearLayers();
 
             try {
-                // Dibujar anillos de cobertura de 5 km (radio caminable/bici) alrededor de cada parada
                 paradasConGps.forEach(item => {
                     L.circle([item.lat, item.lng], {
-                        radius: 1500, // Radio inmediato 1.5 km
+                        radius: 1500,
                         color: '#10b981',
                         weight: 1,
                         fillColor: '#10b981',
@@ -1461,7 +1406,7 @@ REGLAS ESTRICTAS:
         }
 
         // =========================================================================
-        // 5. GEOCODIFICACIÓN INTELIGENTE & OSRM VIAL (URLS CORREGIDAS)
+        // 5. GEOCODIFICACIÓN INTELIGENTE & OSRM VIAL
         // =========================================================================
         function generarClavePunto(texto, municipio) {
             return sanitizarKey(texto || "punto") + "_" + sanitizarKey(municipio || "general");
@@ -1636,7 +1581,6 @@ REGLAS ESTRICTAS:
             notificarM6(`Geocodificación completada para la ruta "${r.nombreRuta}".`, "ok");
         }
 
-        // MOTOR OSRM VIAL CONTINUO (URL LIMPIA SIN MARKDOWN ROTO)
         async function calcularRutaVialOSRM(coordenadasLatLng) {
             if (!coordenadasLatLng || coordenadasLatLng.length < 2) return null;
 
@@ -1771,7 +1715,7 @@ REGLAS ESTRICTAS:
         }
 
         // =========================================================================
-        // 6. NORMALIZACIÓN CANÓNICA Y RENDERIZADO DE TABLA + MAPA (ID SINCRONIZADO)
+        // 6. NORMALIZACIÓN CANÓNICA Y RENDERIZADO DE TABLA + MAPA
         // =========================================================================
         function normalizarRutaParaInyeccion(r) {
             const paradas = r.paradas || [];
@@ -1821,7 +1765,6 @@ REGLAS ESTRICTAS:
         }
 
         async function renderizarTablaYMapa(ajustarZoom = true) {
-            // FIX CRÍTICO: El ID real en el HTML es tablaResultadosPreCommit
             const tbody = document.getElementById("tablaResultadosPreCommit");
             if (!tbody) return;
 
@@ -1872,7 +1815,6 @@ REGLAS ESTRICTAS:
                             title: `${ruta.nombreRuta} - #${parada.numeroParada}`
                         }).addTo(markersGroup);
 
-                        // Pin arrastrable para precisión quirúrgica en el mapa
                         marker.on('dragend', function (ev) {
                             const pos = ev.target.getLatLng();
                             const nuevaCoord = `${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}`;
@@ -2465,7 +2407,6 @@ REGLAS ESTRICTAS:
             });
         }
 
-        // Eventos Drag & Drop y Selector de Archivos
         const dropZone = document.getElementById("dropZone");
         const fileInput = document.getElementById("fileInput");
 
