@@ -153,6 +153,9 @@
                 <a href="m3_agenda.html" class="flex-1 sm:flex-initial bg-cyber-cardAlt hover:bg-slate-800 border border-cyber-border text-slate-300 font-mono text-xs px-3.5 py-2.5 rounded-xl flex items-center justify-center gap-2 transition">
                     <i class="fas fa-calendar-days"></i> M3 Agenda
                 </a>
+                <a href="m3_historico.html" class="flex-1 sm:flex-initial bg-cyber-cardAlt hover:bg-slate-800 border border-purple-500/40 text-purple-300 font-mono text-xs px-3.5 py-2.5 rounded-xl flex items-center justify-center gap-2 transition">
+                    <i class="fas fa-box-archive"></i> M3.3 Histórico
+                </a>
                 <a href="admin.html" class="flex-1 sm:flex-initial bg-cyber-bg hover:bg-slate-900 border border-cyber-border text-slate-300 font-mono text-xs px-3.5 py-2.5 rounded-xl flex items-center justify-center gap-2 transition">
                     <i class="fas fa-arrow-left"></i> Panel
                 </a>
@@ -302,10 +305,13 @@
                         <option value="PENDIENTE">⏳ En Espera (&lt;3 días)</option>
                         <option value="SIN_FECHA">📅 Sin Fecha de Contratación</option>
                         <option value="SIN_TARIFA">⚠️ Sin Tarifa / Pendiente Cotizar</option>
-                        <option value="LIQUIDADA">✔️ Comisión Pagada</option>
+                        <option value="LIQUIDADA">✔️ Comisión Pagada (Listos para M3.3)</option>
                     </select>
                 </div>
-                <div class="flex items-center gap-2 w-full sm:w-auto">
+                <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+                    <button onclick="depurarLiquidadosAM3Historico()" class="bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 font-bold px-3.5 py-2 rounded-xl text-xs font-mono transition flex items-center justify-center gap-1.5" title="Mueve a M3.3 Histórico todos los candidatos con comisión pagada y garantía cumplida">
+                        <i class="fas fa-box-archive"></i> Depurar Liquidados a M3.3
+                    </button>
                     <button onclick="exportarLayoutBancarioComisiones()" class="bg-purple-600 hover:bg-purple-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs font-mono transition flex items-center justify-center gap-1.5">
                         <i class="fas fa-file-code"></i> Layout Bancario TXT
                     </button>
@@ -600,6 +606,8 @@
         window.cerrarModalBanco = cerrarModalBanco;
         window.guardarDatosBancariosStaff = guardarDatosBancariosStaff;
         window.liquidarComisionStaff = liquidarComisionStaff;
+        window.archivarCandidatoLiquidadoEnM3Historico = archivarCandidatoLiquidadoEnM3Historico;
+        window.depurarLiquidadosAM3Historico = depurarLiquidadosAM3Historico;
         window.aplicarGarantiaReposicion = aplicarGarantiaReposicion;
         window.exportarExcelPrenomina = exportarExcelPrenomina;
         window.exportarExcelFacturacion = exportarExcelFacturacion;
@@ -696,7 +704,6 @@
             return "";
         }
 
-        // Obtiene la fecha exacta de Contratado como Día 0. Nunca toma fecha de entrevista ni registro previo.
         function obtenerFechaBaseContratacion(p) {
             if (!p) return "";
             const fDirecta = normalizarFechaIso(p.fechaContratacion || p.fechaIngreso);
@@ -707,7 +714,6 @@
                 if (fHistCont) return fHistCont;
             }
 
-            // Respaldo únicamente si pasó directo a Trabajando/Terminado sin pasar por Contratado
             const fTrab = normalizarFechaIso(p.fechaTrabajando || p.historialFechasEstatus?.trabajando || p.historialFechasEstatus?.['Trabajando']);
             if (fTrab) return fTrab;
 
@@ -1061,7 +1067,6 @@
             });
         }
 
-        // Busca las tarifas vivas en M1 (tarifas_vacantes) y M5 (usuarios_reclutadores) sin fallbacks ficticios
         function consultarTarifasCatalogoVivo(p) {
             const empRaw = p.empresaId || p.empresa || "";
             const empUltra = limpiarUltra(empRaw);
@@ -1527,7 +1532,11 @@
                 if (estadoComision === "LIBERADA") {
                     btnLiquidarHtml = `<button onclick="liquidarComisionStaff('${escapeHtml(id)}', '${escapeHtml(recId)}', ${fin.montoComision}, ${fin.comisionBase}, ${fin.bonoExtra}, ${fin.tarifaCliente}, '${escapeHtml((p.nombre || '').replace(/'/g, "\\'"))}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg font-mono font-bold text-[11px] transition shadow">Liquidar</button>`;
                 } else if (estadoComision === "LIQUIDADA") {
-                    btnLiquidarHtml = `<span class="text-slate-500 font-mono text-[11px]">Archivado</span>`;
+                    btnLiquidarHtml = `
+                        <button onclick="archivarCandidatoLiquidadoEnM3Historico('${escapeHtml(id)}')" class="bg-blue-600/25 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 px-2.5 py-1 rounded-lg font-mono font-bold text-[11px] transition flex items-center gap-1" title="Enviar a M3.3 Histórico con estatus Liquidado y limpiar Pre-Nómina">
+                            <i class="fas fa-box-archive"></i> Enviar a M3.3
+                        </button>
+                    `;
                 } else if (estadoComision === "SIN_FECHA") {
                     btnLiquidarHtml = `<span class="text-amber-400 font-mono text-[10px]">Asigna Fecha</span>`;
                 } else if (estadoComision === "SIN_TARIFA") {
@@ -1579,6 +1588,132 @@
             if (count === 0) {
                 const colspan = usuarioSesion.puedeVerTarifasCliente ? 9 : 8;
                 tbody.innerHTML = `<tr><td colspan="${colspan}" class="p-6 text-center text-slate-500 font-mono">No se encontraron prospectos en Contratado / Trabajando / Terminado para el criterio seleccionado.</td></tr>`;
+            }
+        }
+
+        // =========================================================================
+        // ARCHIVADO DE CANDIDATO LIQUIDADO HACIA M3.3 HISTÓRICO (postulantes_historico)
+        // =========================================================================
+        function construirPayloadHistoricoLiquidado(postulanteId, p, fin, dias) {
+            const isoAhora = new Date().toISOString();
+            const hoyStr = obtenerFechaHoyStr();
+            const historialPrevio = (p.historialFechasEstatus && typeof p.historialFechasEstatus === 'object')
+                ? { ...p.historialFechasEstatus }
+                : {};
+            historialPrevio.liquidado = hoyStr;
+
+            return {
+                ...p,
+                estatus: "Liquidado",
+                causaDescarte: "Liquidado",
+                semaforo: "LIQUIDADO",
+                liquidadoDefinitivo: true,
+                estatusPrevio: p.estatus || "Proceso Terminado",
+                historialFechasEstatus: historialPrevio,
+                motivoInactividad: `Proceso concluido y comisión liquidada (${p.corteFolio || 'ContaCore'}) • ${dias ?? 0}/${fin.diasGarantia} días cumplidos`,
+                fechaArchivado: isoAhora,
+                fechaLiquidacionFinal: isoAhora,
+                archivadoPorUid: usuarioSesion.uid,
+                archivadoPorNombre: usuarioSesion.nombre,
+                ultimaActualizacion: isoAhora
+            };
+        }
+
+        async function archivarCandidatoLiquidadoEnM3Historico(postulanteId) {
+            const p = todosPostulantes[postulanteId];
+            if (!p) return;
+
+            if (!p.comisionLiquidada) {
+                return alert("⛔ Primero debes liquidar la comisión del asesor antes de enviarlo a M3.3 Histórico.");
+            }
+
+            const fin = resolverDatosFinancierosCandidato(p);
+            const dias = calcularDiasDesdeContratacion(obtenerFechaBaseContratacion(p));
+
+            if (dias !== null && dias < fin.diasGarantia) {
+                const confirmarAnticipado = confirm(
+                    `⚠️ Atención: ${p.nombre || 'Este candidato'} lleva ${dias} de ${fin.diasGarantia} días de garantía con ${p.empresa || 'la empresa'}.\n\nSi lo envías ahora a M3.3 Histórico saldrá de Pre-Nómina con estatus LIQUIDADO.\n¿Deseas continuar de todas formas?`
+                );
+                if (!confirmarAnticipado) return;
+            } else {
+                if (!confirm(`¿Enviar a "${p.nombre || 'Candidato'}" a M3.3 Histórico con estatus LIQUIDADO y limpiar la Pre-Nómina?`)) {
+                    return;
+                }
+            }
+
+            try {
+                const fichaHistorica = construirPayloadHistoricoLiquidado(postulanteId, p, fin, dias);
+                const updates = {};
+                updates[`postulantes_historico/${postulanteId}`] = fichaHistorica;
+                updates[`postulantes/${postulanteId}`] = null;
+
+                await update(ref(db), updates);
+
+                await push(ref(db, 'modulo_7_logs'), {
+                    modulo: "M5_2_PRENOMINA",
+                    evento: "ARCHIVO_LIQUIDADO_A_M3_HISTORICO",
+                    candidatoId: postulanteId,
+                    candidatoNombre: p.nombre || "Candidato",
+                    corteFolio: p.corteFolio || "",
+                    ejecutadoPor: usuarioSesion.nombre,
+                    uidEjecutor: usuarioSesion.uid,
+                    detalle: `Candidato ${p.nombre} enviado a postulantes_historico con estatus Liquidado.`,
+                    timestamp: serverTimestamp()
+                });
+
+                alert(`✅ "${p.nombre}" se archivó en M3.3 Histórico con estatus LIQUIDADO y salió de Pre-Nómina.`);
+            } catch (err) {
+                alert("Error al enviar candidato a M3.3 Histórico: " + err.message);
+            }
+        }
+
+        async function depurarLiquidadosAM3Historico() {
+            const candidatosListos = [];
+
+            Object.entries(todosPostulantes).forEach(([id, p]) => {
+                if (!p || p.comisionLiquidada !== true) return;
+                const est = normalizarEstatus(p.estatus || p.status);
+                if (!ESTATUS_FACTURABLES_HABILITADOS.includes(est)) return;
+
+                const fin = resolverDatosFinancierosCandidato(p);
+                const dias = calcularDiasDesdeContratacion(obtenerFechaBaseContratacion(p));
+
+                // Depuración masiva segura: comisión liquidada Y (garantía cumplida o Proceso Terminado)
+                if ((dias !== null && dias >= fin.diasGarantia) || est === "Proceso Terminado") {
+                    candidatosListos.push({ id, p, fin, dias });
+                }
+            });
+
+            if (candidatosListos.length === 0) {
+                return alert("No hay candidatos con comisión pagada y garantía cumplida pendientes de depurar hacia M3.3 Histórico.");
+            }
+
+            if (!confirm(`Se encontraron ${candidatosListos.length} candidatos con comisión liquidada y garantía concluida.\n\n¿Deseas enviarlos todos a M3.3 Histórico (estatus LIQUIDADO) para dejar limpia la Pre-Nómina?`)) {
+                return;
+            }
+
+            try {
+                const updates = {};
+                candidatosListos.forEach(({ id, p, fin, dias }) => {
+                    updates[`postulantes_historico/${id}`] = construirPayloadHistoricoLiquidado(id, p, fin, dias);
+                    updates[`postulantes/${id}`] = null;
+                });
+
+                await update(ref(db), updates);
+
+                await push(ref(db, 'modulo_7_logs'), {
+                    modulo: "M5_2_PRENOMINA",
+                    evento: "DEPURACION_MASIVA_LIQUIDADOS_M3_HISTORICO",
+                    cantidad: candidatosListos.length,
+                    ejecutadoPor: usuarioSesion.nombre,
+                    uidEjecutor: usuarioSesion.uid,
+                    detalle: `Depuración masiva de ${candidatosListos.length} expedientes liquidados hacia postulantes_historico.`,
+                    timestamp: serverTimestamp()
+                });
+
+                alert(`✅ Se movieron ${candidatosListos.length} expedientes a M3.3 Histórico con estatus LIQUIDADO. La Pre-Nómina quedó limpia.`);
+            } catch (err) {
+                alert("Error durante la depuración masiva: " + err.message);
             }
         }
 
@@ -1846,7 +1981,7 @@
                     timestamp: serverTimestamp()
                 });
 
-                alert(`✅ Comisión timbrada y liquidada bajo el corte ${folioCorte}.`);
+                alert(`✅ Comisión timbrada y liquidada bajo el corte ${folioCorte}.\n\nAhora puedes enviarlo a M3.3 Histórico con el botón "Enviar a M3.3" o usar "Depurar Liquidados a M3.3".`);
             } catch (err) {
                 alert("Error al liquidar comisión: " + err.message);
             }
