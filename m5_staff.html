@@ -72,9 +72,20 @@
       background: rgba(6, 182, 212, 0.3);
       border-radius: 2px;
     }
+
+    @keyframes toastSlideIn {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: toastSlideIn 0.22s ease-out forwards;
+    }
   </style>
 </head>
 <body class="bg-cyber-bg text-slate-100 font-sans min-h-screen antialiased selection:bg-cyber-accent selection:text-white p-3 sm:p-5 md:p-6 lg:p-8 text-sm">
+
+  <!-- CONTENEDOR DE NOTIFICACIONES TOAST NO INTRUSIVAS -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0"></div>
 
   <!-- BARRA DE NAVEGACIÓN GLOBAL SINCRONIZADA CON M8 -->
   <nav class="max-w-7xl mx-auto glass-panel border border-cyber-border rounded-3xl p-3 sm:p-3.5 shadow-glow-card mb-6 transition-all">
@@ -303,7 +314,7 @@
               <label class="block text-xs font-mono uppercase text-slate-300 mb-1 font-bold">
                 <i class="fas fa-signature text-cyber-accent me-1"></i> Nombre Completo *
               </label>
-              <input type="text" id="staffNombre" required placeholder="Ej: Daniel Domínguez" class="w-full bg-cyber-bg/80 border border-cyber-border rounded-xl p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyber-accent touch-target font-medium">
+              <input type="text" id="staffNombre" required placeholder="Ej: Tony Valladares" class="w-full bg-cyber-bg/80 border border-cyber-border rounded-xl p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyber-accent touch-target font-medium">
             </div>
 
             <div>
@@ -338,7 +349,7 @@
               <label class="block text-xs font-mono uppercase text-slate-300 mb-1 font-bold">
                 <i class="fab fa-whatsapp text-cyber-emerald me-1"></i> WhatsApp Oficial (10 Dígitos) *
               </label>
-              <input type="tel" id="staffTelefono" required pattern="[0-9]{10}" maxlength="10" placeholder="Ej: 8112345678" class="w-full bg-cyber-bg/80 border border-cyber-border rounded-xl p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyber-emerald touch-target font-mono">
+              <input type="tel" id="staffTelefono" required pattern="[0-9]{10}" maxlength="10" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)" placeholder="Ej: 8112345678" class="w-full bg-cyber-bg/80 border border-cyber-border rounded-xl p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyber-emerald touch-target font-mono">
             </div>
 
             <div>
@@ -888,6 +899,9 @@
       onValue, query, orderByChild, equalTo, serverTimestamp 
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
+    // URL CANÓNICA OFICIAL DEL PORTAL DE ACCESO AL ERP
+    const URL_ACCESO_ERP = "https://valdomtec-arch.github.io/bolsa-trabajo-principal/acceso.html";
+
     const firebaseConfig = {
       apiKey: "AIzaSyDxgP1YnycCEqkQ2vr3SPkwc9QMhtG8Zqw",
       authDomain: "bolsa-de-trabajo-a52e4.firebaseapp.com",
@@ -951,6 +965,70 @@
     let pendingTraspasoData = null;
 
     let metricasVisibles = localStorage.getItem('m5_metricas_visibles') !== 'false';
+
+    // =========================================================================
+    // SISTEMA DE NOTIFICACIONES TOAST & ENVÍO NATIVO WHATSAPP (SIN VENTANA PUENTE)
+    // =========================================================================
+    function notificarToast(mensaje, tipo = 'success', duracionMs = 4200) {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const estilos = {
+        success: {
+          borde: 'border-emerald-500/50',
+          iconoBg: 'bg-emerald-500/20 text-emerald-400',
+          icono: 'fa-circle-check'
+        },
+        warning: {
+          borde: 'border-amber-500/50',
+          iconoBg: 'bg-amber-500/20 text-amber-400',
+          icono: 'fa-triangle-exclamation'
+        },
+        error: {
+          borde: 'border-rose-500/50',
+          iconoBg: 'bg-rose-500/20 text-rose-400',
+          icono: 'fa-circle-xmark'
+        },
+        info: {
+          borde: 'border-cyan-500/50',
+          iconoBg: 'bg-cyan-500/20 text-cyan-400',
+          icono: 'fa-circle-info'
+        }
+      };
+
+      const cfg = estilos[tipo] || estilos.info;
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto glass-panel ${cfg.borde} rounded-2xl p-3.5 shadow-2xl flex items-start gap-3 text-xs text-slate-100 toast-enter`;
+      toast.innerHTML = `
+        <span class="w-7 h-7 rounded-lg ${cfg.iconoBg} flex items-center justify-center shrink-0 mt-0.5">
+          <i class="fas ${cfg.icono}"></i>
+        </span>
+        <div class="flex-1 leading-relaxed font-medium whitespace-pre-line">${mensaje}</div>
+        <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-white font-bold px-1">✕</button>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        if (toast.parentElement) toast.remove();
+      }, duracionMs);
+    }
+
+    function dispararWhatsAppDirecto(telefono10Digitos, mensajeTexto) {
+      const telLimpio = String(telefono10Digitos || '').replace(/\D/g, '');
+      if (telLimpio.length < 10) {
+        notificarToast("El colaborador no tiene un número de WhatsApp válido (10 dígitos).", "warning");
+        return false;
+      }
+
+      const uriNativa = `whatsapp://send?phone=52${telLimpio}&text=${encodeURIComponent(mensajeTexto)}`;
+      const linkNativo = document.createElement('a');
+      linkNativo.href = uriNativa;
+      linkNativo.style.display = 'none';
+      document.body.appendChild(linkNativo);
+      linkNativo.click();
+      document.body.removeChild(linkNativo);
+      return true;
+    }
 
     function esMasterAdministrador(u, rolObj) {
       if (!u) return false;
@@ -1033,7 +1111,7 @@
 
       asegurar(moduloId, accion, mensajeError = "Acción denegada por Gobernanza RBAC.") {
         if (!this.puede(moduloId, accion)) {
-          alert(`⛔ ALERTA RBAC: ${mensajeError}`);
+          notificarToast(`⛔ ALERTA RBAC: ${mensajeError}`, "error", 5500);
           throw new Error(`Permiso denegado: [${moduloId} -> ${accion}]`);
         }
         return true;
@@ -1157,7 +1235,7 @@
     window.exportarStaffAExcel = () => {
       const uids = Object.keys(globalStaff);
       if (uids.length === 0) {
-        return alert("No hay información de colaboradores para exportar.");
+        return notificarToast("No hay información de colaboradores para exportar.", "warning");
       }
 
       const rows = [];
@@ -1249,10 +1327,10 @@
         const fechaArchivo = new Date().toISOString().split("T")[0];
         XLSX.writeFile(workbook, `ERP_Expediente_Staff_${fechaArchivo}.xlsx`);
 
-        alert(`✅ Archivo Excel descargado exitosamente con ${rows.length} registros de personal.`);
+        notificarToast(`✅ Archivo Excel descargado con ${rows.length} registros de personal.`, "success");
       } catch (err) {
         console.error("Error al generar Excel:", err);
-        alert("Ocurrió un error al compilar el documento Excel: " + err.message);
+        notificarToast("Error al compilar el documento Excel: " + err.message, "error");
       }
     };
 
@@ -1725,7 +1803,7 @@
 
       const rolId = document.getElementById('selectRolDinamico').value;
       const rol = globalRoles[rolId];
-      if (!rol) return alert("Selecciona un rol dinámico válido.");
+      if (!rol) return notificarToast("Selecciona un rol dinámico válido.", "warning");
 
       const nuevoEstatus = document.getElementById('selectEstatusOperativo').value;
       const chkSwitch = document.getElementById('chkOperaComoReclutador');
@@ -1807,12 +1885,27 @@
       const isNew = !uid;
       const email = document.getElementById('staffEmail').value.trim();
       const password = document.getElementById('staffPassword').value.trim();
+      const telefonoLimpio = document.getElementById('staffTelefono').value.trim().replace(/\D/g, '');
       const divisionStaff = document.getElementById('selectStaffDivision').value;
       const nivelJerarquico = parseInt(rol.nivelJerarquico) || 2;
       const nombreRol = (rol.nombre || '').toLowerCase();
       const esRRHH = nombreRol.includes('rrhh') || nombreRol.includes('recursos humanos');
       const rolActivo = globalRoles[usuarioSesion.rolId];
       const ejecutorEsMaster = esMasterAdministrador(usuarioSesion, rolActivo);
+
+      if (isNew && (!password || password.length < 6)) {
+        return notificarToast("Ingresa una contraseña de al menos 6 caracteres.", "warning");
+      }
+
+      if (telefonoLimpio.length !== 10) {
+        return notificarToast("El número de WhatsApp debe tener exactamente 10 dígitos.", "warning");
+      }
+
+      const btnSubmit = document.getElementById('btnSubmitColaborador');
+      const htmlOriginalBtn = btnSubmit.innerHTML;
+      btnSubmit.disabled = true;
+      btnSubmit.classList.add('opacity-60', 'cursor-not-allowed');
+      btnSubmit.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Guardando...`;
 
       let supervisoresFinales = [];
       let coordinadoresFinales = [];
@@ -1839,7 +1932,6 @@
 
       try {
         if (isNew) {
-          if (!password || password.length < 6) return alert("Ingresa una contraseña de al menos 6 caracteres.");
           const cred = await createUserWithEmailAndPassword(authSecondary, email, password);
           uidFinal = cred.user.uid;
         }
@@ -1885,7 +1977,7 @@
           uid: uidFinal,
           nombre: document.getElementById('staffNombre').value.trim(),
           email: email,
-          telefono: document.getElementById('staffTelefono').value.trim().replace(/\D/g, ''),
+          telefono: telefonoLimpio,
           division: divisionStaff,
           rolId: rolId,
           nombreRol: rol.nombre,
@@ -1961,25 +2053,29 @@
         });
 
         if (isNew) {
-          const portalUrl = window.location.origin;
           const textoFicha = `*ACCESO OFICIAL AL SISTEMA ERP*\n\n` +
                              `*Colaborador:* ${payload.nombre}\n` +
                              `*Usuario:* ${payload.email}\n` +
                              `*Contraseña temporal:* ${password}\n` +
                              `*Rol Asignado:* ${payload.nombreRol} (Nivel ${payload.nivel})\n` +
                              `*División:* ${divisionStaff.toUpperCase()}\n` +
-                             `*Enlace:* ${portalUrl}\n\n` +
+                             `*Enlace de Acceso:* ${URL_ACCESO_ERP}\n\n` +
                              `_Favor de ingresar y cambiar su contraseña de ser necesario._`;
           navigator.clipboard.writeText(textoFicha).catch(() => {});
-          alert(`¡Colaborador ${payload.nombre} creado con éxito!\n\n📋 Las credenciales temporales se copiaron a tu portapapeles.`);
+          dispararWhatsAppDirecto(telefonoLimpio, textoFicha);
+          notificarToast(`✅ Colaborador ${payload.nombre} creado.\n📋 Credenciales copiadas y enviadas directo a WhatsApp.`, "success", 5500);
         } else {
-          alert(`¡Colaborador ${payload.nombre} actualizado correctamente!`);
+          notificarToast(`✅ Colaborador ${payload.nombre} actualizado correctamente.`, "success");
         }
 
         cancelarEdicionColaborador();
 
       } catch (err) {
-        alert("Error al guardar colaborador: " + err.message);
+        notificarToast("Error al guardar colaborador: " + err.message, "error", 6000);
+      } finally {
+        btnSubmit.disabled = false;
+        btnSubmit.classList.remove('opacity-60', 'cursor-not-allowed');
+        btnSubmit.innerHTML = htmlOriginalBtn;
       }
     }
 
@@ -2192,17 +2288,17 @@
           </div>
 
           <div class="pt-2 border-t border-cyber-border flex items-center justify-between gap-1.5">
-            <button onclick="enviarWhatsAppAcceso('${u.telefono}', '${u.nombre}', '${u.email}')" class="flex-1 py-2 px-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/30 font-mono text-xs font-bold flex items-center justify-center gap-1.5 touch-target">
+            <button onclick="enviarWhatsAppAcceso('${uid}')" class="flex-1 py-2 px-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/30 font-mono text-xs font-bold flex items-center justify-center gap-1.5 touch-target">
               <i class="fab fa-whatsapp text-sm"></i> WhatsApp
             </button>
-            <button onclick="copiarFichaAcceso('${u.nombre}', '${u.email}', '${rol.nombre || u.nombreRol || 'Colaborador'}', ${nivel}, '${u.division || 'todas'}')" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 touch-target flex items-center justify-center" title="Copiar Ficha al Portapapeles">
+            <button onclick="copiarFichaAcceso('${uid}')" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 touch-target flex items-center justify-center" title="Copiar Ficha al Portapapeles">
               <i class="fas fa-copy text-xs"></i>
             </button>
             ${puedeEditarStaff ? `
             <button onclick="prepararEdicionColaborador('${uid}')" class="p-2.5 rounded-xl bg-cyber-cyan/20 hover:bg-cyber-cyan text-cyber-cyan hover:text-slate-950 border border-cyber-cyan/30 touch-target flex items-center justify-center">
               <i class="fas fa-pen text-xs"></i>
             </button>` : ''}
-            <button onclick="enviarEmailResetPass('${u.email}', '${u.nombre}')" class="p-2.5 rounded-xl bg-cyber-amber/20 hover:bg-cyber-amber text-cyber-amber hover:text-slate-950 border border-cyber-amber/30 touch-target flex items-center justify-center">
+            <button onclick="enviarEmailResetPass('${uid}')" class="p-2.5 rounded-xl bg-cyber-amber/20 hover:bg-cyber-amber text-cyber-amber hover:text-slate-950 border border-cyber-amber/30 touch-target flex items-center justify-center">
               <i class="fas fa-key text-xs"></i>
             </button>
           </div>
@@ -2235,10 +2331,10 @@
           </td>
           <td class="p-4">
             <div class="flex items-center gap-1">
-              <button onclick="enviarWhatsAppAcceso('${u.telefono}', '${u.nombre}', '${u.email}')" class="bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border border-emerald-500/30 px-2.5 py-1 rounded-lg font-mono text-xs font-bold flex items-center gap-1 transition">
+              <button onclick="enviarWhatsAppAcceso('${uid}')" class="bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border border-emerald-500/30 px-2.5 py-1 rounded-lg font-mono text-xs font-bold flex items-center gap-1 transition" title="Enviar acceso directo por WhatsApp">
                 <i class="fab fa-whatsapp"></i> ${u.telefono || 'Sin WhatsApp'}
               </button>
-              <button onclick="copiarFichaAcceso('${u.nombre}', '${u.email}', '${rol.nombre || u.nombreRol || 'Colaborador'}', ${nivel}, '${u.division || 'todas'}')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-1.5 rounded-lg border border-slate-700 transition" title="Copiar Ficha al Portapapeles">
+              <button onclick="copiarFichaAcceso('${uid}')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-1.5 rounded-lg border border-slate-700 transition" title="Copiar Ficha al Portapapeles">
                 <i class="fas fa-copy text-xs"></i>
               </button>
             </div>
@@ -2254,7 +2350,7 @@
             <button onclick="prepararEdicionColaborador('${uid}')" class="p-2 rounded-lg bg-cyber-cyan/15 hover:bg-cyber-cyan text-cyber-cyan hover:text-slate-950 border border-cyber-cyan/30 transition" title="Editar Ficha">
               <i class="fas fa-pen text-xs"></i>
             </button>` : ''}
-            <button onclick="enviarEmailResetPass('${u.email}', '${u.nombre}')" class="p-2 rounded-lg bg-cyber-amber/15 hover:bg-cyber-amber text-cyber-amber hover:text-slate-950 border border-cyber-amber/30 transition" title="Enviar enlace de reseteo">
+            <button onclick="enviarEmailResetPass('${uid}')" class="p-2 rounded-lg bg-cyber-amber/15 hover:bg-cyber-amber text-cyber-amber hover:text-slate-950 border border-cyber-amber/30 transition" title="Enviar enlace de reseteo">
               <i class="fas fa-envelope-open-text text-xs"></i>
             </button>
             ${puedeEliminarStaff ? `
@@ -2486,10 +2582,10 @@
         });
 
         cerrarModalAsignacionAgil();
-        alert("¡Estructura de célula actualizada correctamente!");
+        notificarToast("✅ Estructura de célula actualizada correctamente.", "success");
 
       } catch (e) {
-        alert("Error al actualizar célula: " + e.message);
+        notificarToast("Error al actualizar célula: " + e.message, "error");
       }
     };
 
@@ -2576,7 +2672,6 @@
         return;
       }
 
-      // Rehabilitar controles en caso de haber bajado de Nivel 5 a un nivel menor
       catalogoModulosVivos.forEach(m => {
         ['ver', 'crear', 'editar', 'borrar'].forEach(acc => {
           const el = document.getElementById(`m_${acc}_${m.id}`);
@@ -2598,7 +2693,7 @@
     window.abrirModalCrearRol = () => {
       const rolActivo = globalRoles[usuarioSesion.rolId];
       if (!esMasterAdministrador(usuarioSesion, rolActivo)) {
-        return alert("Solo Master Administrador puede registrar nuevos roles canónicos.");
+        return notificarToast("Solo Master Administrador puede registrar nuevos roles canónicos.", "warning");
       }
       document.getElementById('formModalRol').reset();
       document.getElementById('rolIdHidden').value = '';
@@ -2611,7 +2706,7 @@
     window.editarRolPlantilla = (rolId) => {
       const rolActivo = globalRoles[usuarioSesion.rolId];
       if (!esMasterAdministrador(usuarioSesion, rolActivo)) {
-        return alert("Solo Master Administrador puede editar matrices de roles.");
+        return notificarToast("Solo Master Administrador puede editar matrices de roles.", "warning");
       }
       const r = globalRoles[rolId];
       if (!r) return;
@@ -2645,7 +2740,6 @@
 
         const permisosFinalesUsuario = JSON.parse(JSON.stringify(permisosCompilados));
 
-        // Conservar Llave VIP individual de Bóveda Comercial si el usuario la tenía activa de forma personalizada
         if (u.accesoBovedaM1 === true && !tieneBovedaEnRol) {
           const esTotalVip = u.alcanceBovedaM1 === 'total';
           permisosFinalesUsuario['m1_boveda_tarifas'] = {
@@ -2681,7 +2775,7 @@
       e.preventDefault();
       const rolActivo = globalRoles[usuarioSesion.rolId];
       if (!esMasterAdministrador(usuarioSesion, rolActivo)) {
-        return alert("Acción restringida: Se requiere perfil Master Administrador.");
+        return notificarToast("Acción restringida: Se requiere perfil Master Administrador.", "warning");
       }
 
       const rolId = document.getElementById('rolIdHidden').value;
@@ -2740,16 +2834,16 @@
         });
 
         cerrarModalRol();
-        alert(`✅ Matriz de Rol guardada y propagada.\n\nSe sincronizaron en tiempo real los permisos estrictos de ${usuariosSincronizados} colaborador(es) en admin.html.`);
+        notificarToast(`✅ Matriz de Rol guardada y propagada a ${usuariosSincronizados} colaborador(es).`, "success");
       } catch (err) {
-        alert("Error al guardar y propagar rol: " + err.message);
+        notificarToast("Error al guardar y propagar rol: " + err.message, "error");
       }
     };
 
     window.sincronizarTodosLosRolesConStaff = async () => {
       const rolActivo = globalRoles[usuarioSesion.rolId];
       if (!esMasterAdministrador(usuarioSesion, rolActivo)) {
-        return alert("Solo Master Administrador puede ejecutar una sincronización global.");
+        return notificarToast("Solo Master Administrador puede ejecutar una sincronización global.", "warning");
       }
 
       if (!confirm("¿Deseas recompilar y sincronizar en tiempo real la matriz estricta de permisos de TODOS los roles hacia todos los usuarios vinculados en Firebase?")) {
@@ -2788,9 +2882,9 @@
           timestamp: serverTimestamp()
         });
 
-        alert(`✅ Sincronización Global RBAC completada.\n\nSe actualizaron ${totalUsuarios} colaborador(es) con las reglas estrictas de sus roles.`);
+        notificarToast(`✅ Sincronización Global RBAC completada (${totalUsuarios} cuentas actualizadas).`, "success");
       } catch (err) {
-        alert("Error durante la sincronización global: " + err.message);
+        notificarToast("Error durante la sincronización global: " + err.message, "error");
       }
     };
 
@@ -2837,7 +2931,12 @@
       document.getElementById('staffNombre').value = u.nombre || '';
       document.getElementById('staffEmail').value = u.email || '';
       document.getElementById('staffEmail').readOnly = true;
-      document.getElementById('staffPassword').value = '';
+      
+      const inputPass = document.getElementById('staffPassword');
+      inputPass.value = '';
+      inputPass.type = 'password';
+      document.getElementById('iconTogglePass').className = 'fas fa-eye text-slate-400';
+
       document.getElementById('staffTelefono').value = u.telefono || '';
       document.getElementById('selectStaffDivision').value = u.division || 'todas';
       document.getElementById('selectEstatusOperativo').value = u.estatus || 'Activo';
@@ -2901,6 +3000,11 @@
       document.getElementById('formColaborador').reset();
       document.getElementById('staffUidHidden').value = '';
       document.getElementById('staffEmail').readOnly = false;
+      
+      const inputPass = document.getElementById('staffPassword');
+      inputPass.type = 'password';
+      document.getElementById('iconTogglePass').className = 'fas fa-eye text-slate-400';
+
       document.getElementById('selectStaffDivision').value = 'todas';
       document.getElementById('selectTipoComision').value = 'fijo';
       document.getElementById('inputValorComision').value = '0';
@@ -2942,7 +3046,7 @@
           detalle: `Se eliminó la cuenta de ${u?.nombre} (${u?.email}).`,
           timestamp: serverTimestamp()
         });
-        alert("Colaborador eliminado del sistema.");
+        notificarToast("Colaborador eliminado del sistema.", "info");
       }
     };
 
@@ -2968,45 +3072,54 @@
       document.getElementById('iconTogglePass').className = 'fas fa-eye-slash text-cyber-amber';
     };
 
-    window.enviarEmailResetPass = async (email, nombre) => {
-      if (!confirm(`¿Enviar enlace de restablecimiento de contraseña a ${nombre} (${email})?`)) return;
+    window.enviarEmailResetPass = async (uid) => {
+      const u = globalStaff[uid];
+      if (!u || !u.email) return notificarToast("Correo no disponible.", "warning");
+      if (!confirm(`¿Enviar enlace de restablecimiento de contraseña a ${u.nombre} (${u.email})?`)) return;
       try {
-        await sendPasswordResetEmail(authSecondary, email);
-        alert(`Correo de restablecimiento enviado a: ${email}`);
+        await sendPasswordResetEmail(authSecondary, u.email);
+        notificarToast(`📧 Correo de restablecimiento enviado a: ${u.email}`, "success");
         await push(ref(db, 'modulo_7_logs'), {
           modulo: "M5_STAFF",
           evento: "RESET_PASSWORD_EMAIL",
           ejecutadoPor: usuarioSesion.nombre,
           uidEjecutor: usuarioSesion.uid,
-          detalle: `Se envió link de cambio de contraseña a ${nombre} (${email}).`,
+          detalle: `Se envió link de cambio de contraseña a ${u.nombre} (${u.email}).`,
           timestamp: serverTimestamp()
         });
       } catch (e) {
-        alert("Error al enviar email: " + e.message);
+        notificarToast("Error al enviar email: " + e.message, "error");
       }
     };
 
-    window.enviarWhatsAppAcceso = (tel, nombre, email) => {
-      if (!tel) return alert("El colaborador no tiene teléfono registrado.");
-      const msg = `¡Hola ${nombre}! Te damos la bienvenida al equipo. Tu cuenta en el Sistema ERP está activa.\n\n` +
-                  `👤 Usuario: ${email}\n` +
-                  `🌐 Portal: ${window.location.origin}\n\n` +
+    window.enviarWhatsAppAcceso = (uid) => {
+      const u = globalStaff[uid];
+      if (!u) return;
+      const msg = `¡Hola ${u.nombre}! Te damos la bienvenida al equipo. Tu cuenta en el Sistema ERP está activa.\n\n` +
+                  `👤 Usuario: ${u.email}\n` +
+                  `🌐 Portal de Acceso: ${URL_ACCESO_ERP}\n\n` +
                   `Si requieres asistencia o asignación de contraseñas, comunícate con tu coordinación.`;
-      window.open(`https://wa.me/52${tel}?text=${encodeURIComponent(msg)}`, '_blank');
+      dispararWhatsAppDirecto(u.telefono, msg);
     };
 
-    window.copiarFichaAcceso = (nombre, email, rol, nivel, division) => {
-      const portalUrl = window.location.origin;
+    window.copiarFichaAcceso = (uid) => {
+      const u = globalStaff[uid];
+      if (!u) return;
+      const rol = globalRoles[u.rolId] || {};
+      const nombreRol = rol.nombre || u.nombreRol || 'Colaborador';
+      const nivel = u.nivel || rol.nivelJerarquico || 2;
+      const division = (u.division || 'Nacional').toUpperCase();
+
       const texto = `*FICHA DE ACCESO AL SISTEMA ERP*\n\n` +
-                    `*Colaborador:* ${nombre}\n` +
-                    `*Usuario:* ${email}\n` +
-                    `*Rol:* ${rol} (Nivel ${nivel})\n` +
-                    `*División:* ${(division || 'Nacional').toUpperCase()}\n` +
-                    `*Acceso al Portal:* ${portalUrl}\n\n` +
+                    `*Colaborador:* ${u.nombre}\n` +
+                    `*Usuario:* ${u.email}\n` +
+                    `*Rol:* ${nombreRol} (Nivel ${nivel})\n` +
+                    `*División:* ${division}\n` +
+                    `*Acceso al Portal:* ${URL_ACCESO_ERP}\n\n` +
                     `_Credenciales emitidas por la Dirección de Staff y Gobernanza._`;
       navigator.clipboard.writeText(texto)
-        .then(() => alert(`📋 Ficha de acceso de ${nombre} copiada al portapapeles.`))
-        .catch(() => alert("No se pudo copiar la ficha al portapapeles."));
+        .then(() => notificarToast(`📋 Ficha de acceso de ${u.nombre} copiada al portapapeles.`, "success"))
+        .catch(() => notificarToast("No se pudo copiar la ficha al portapapeles.", "error"));
     };
   </script>
 </body>
