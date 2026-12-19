@@ -75,9 +75,9 @@
             <div>
                 <h1 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
                     <span class="text-cyber-cyan">🛰️</span> Radar Territorial & Fabricador KML/KMZ IA
-                    <span class="text-xs bg-cyber-cyan/20 text-cyber-cyan px-2 py-0.5 rounded border border-cyber-cyan/40 font-mono">v17.0 Excel-Master</span>
+                    <span class="text-xs bg-cyber-cyan/20 text-cyber-cyan px-2 py-0.5 rounded border border-cyber-cyan/40 font-mono">v18.0 Master-Search</span>
                 </h1>
-                <p class="text-xs text-slate-400 mt-1">Cantera territorial DENUE/INEGI (.csv, .xls, .xlsx), índice de salud de datos y fabricante KML/KMZ con Bóveda Gemini IA.</p>
+                <p class="text-xs text-slate-400 mt-1">Cantera territorial DENUE/INEGI (.csv, .xls, .xlsx), buscador inteligente con radio de cercanía y fabricante KML/KMZ con Bóveda Gemini IA.</p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
                 <span id="badgeBovedaIA" class="bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-mono px-2.5 py-1.5 rounded-xl font-bold">
@@ -95,7 +95,7 @@
             </div>
         </header>
 
-        <!-- SELECTOR DE MODO DE OPERACIÓN (2 MODOS LIMPIOS, SIN DUPLICIDAD) -->
+        <!-- SELECTOR DE MODO DE OPERACIÓN (3 MODOS INTEGRADOS) -->
         <div class="bg-cyber-card border border-cyber-border rounded-xl p-3 flex flex-col lg:flex-row items-center justify-between gap-3">
             <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Modo:</span>
@@ -105,6 +105,9 @@
                     </button>
                     <button id="btnModoFabricadorKml" onclick="seleccionarModoOperacion('FABRICADOR_KML')" class="px-3.5 py-1.5 text-xs font-bold rounded-md transition text-slate-400 hover:text-white">
                         2. Fabricar KML/KMZ desde CSV / Excel (IA)
+                    </button>
+                    <button id="btnModoBuscadorGeo" onclick="seleccionarModoOperacion('BUSCADOR_GEO')" class="px-3.5 py-1.5 text-xs font-bold rounded-md transition text-slate-400 hover:text-white">
+                        3. Buscador en Geocatálogo (Firebase)
                     </button>
                 </div>
             </div>
@@ -117,7 +120,7 @@
         <!-- CONTENEDOR PRINCIPAL -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             
-            <!-- PANEL IZQUIERDO: CONFIGURACIÓN, INGESTA Y CONTROL -->
+            <!-- PANEL IZQUIERDO: CONFIGURACIÓN, INGESTA, FABRICADOR Y BUSCADOR -->
             <div class="lg:col-span-6 bg-cyber-card border border-cyber-border rounded-xl p-5 space-y-4 flex flex-col justify-between">
                 
                 <!-- VISTA MODO 1: GEOCATÁLOGO TERRITORIAL -->
@@ -150,7 +153,7 @@
                         <span id="txtInfoEscaneoCsv" class="text-[10px] text-slate-400 mt-1 block font-mono">Soporta CSV masivo por Web Worker y Excel (.xls / .xlsx) con detección automática.</span>
                     </div>
 
-                    <!-- ÍNDICE DE SALUD TERRITORIAL (TOQUE MAESTRO) -->
+                    <!-- ÍNDICE DE SALUD TERRITORIAL -->
                     <div id="panelSaludTerritorial" class="hidden grid grid-cols-3 gap-2 bg-cyber-bg border border-slate-800 rounded-xl p-2.5 text-center font-mono">
                         <div class="bg-slate-900/70 rounded-lg p-1.5 border border-emerald-500/20">
                             <span class="text-[9px] text-slate-400 block uppercase">Válidos MX</span>
@@ -303,6 +306,117 @@
                     </div>
                 </div>
 
+                <!-- VISTA MODO 3: BUSCADOR INTELIGENTE EN GEOCATÁLOGO FIREBASE -->
+                <div id="seccionModoBuscadorGeo" class="space-y-3.5 hidden">
+                    <div class="flex justify-between items-center border-b border-cyber-border pb-2">
+                        <h2 class="text-xs font-bold text-cyber-emerald uppercase tracking-wider flex items-center gap-2">
+                            <span>🔎</span> Explorador de Negocios & Referencias
+                        </h2>
+                        <span id="badgeCacheBuscador" class="text-[10px] bg-slate-900 text-slate-400 border border-slate-700 px-2 py-0.5 rounded font-mono">Caché: Vacía</span>
+                    </div>
+
+                    <!-- Estado y Municipio real en Firebase -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Entidad Federativa</label>
+                            <select id="selectEstadoBuscador" onchange="cargarMunicipiosDisponiblesFirebase(this.value)" class="w-full bg-cyber-bg border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyber-emerald font-mono">
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Municipio Inyectado</label>
+                            <select id="selectMunicipioBuscador" onchange="onSeleccionMunicipioBuscador()" class="w-full bg-cyber-bg border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyber-emerald font-mono">
+                                <option value="">-- Selecciona municipio --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="lblCoberturaBuscador" class="text-[10px] font-mono text-slate-400 bg-cyber-bg border border-slate-800 rounded-lg px-2.5 py-1.5 flex justify-between items-center">
+                        <span>Selecciona un estado para consultar cobertura real.</span>
+                    </div>
+
+                    <!-- Buscador multicriterio -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-400 mb-1">Negocio / Giro / Palabra clave</label>
+                            <input type="text" id="inputBusquedaNegocio" oninput="if(window._munDataActivo) ejecutarBusquedaEnCache(false)" placeholder="Ej. OXXO, 7 ELEVEN, SORIANA..." class="w-full bg-cyber-bg border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyber-emerald font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-400 mb-1">Colonia / Calle (opcional)</label>
+                            <input type="text" id="inputBusquedaColonia" oninput="if(window._munDataActivo) ejecutarBusquedaEnCache(false)" placeholder="Ej. Centro, Sendero, Juárez..." class="w-full bg-cyber-bg border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyber-emerald font-mono">
+                        </div>
+                    </div>
+
+                    <!-- Chips de búsqueda rápida (1 clic) -->
+                    <div class="space-y-1">
+                        <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Acceso Rápido:</span>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="aplicarChipBusqueda('OXXO')" class="px-2 py-1 text-[10px] font-mono font-bold rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 transition">OXXO</button>
+                            <button type="button" onclick="aplicarChipBusqueda('7 ELEVEN')" class="px-2 py-1 text-[10px] font-mono font-bold rounded bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 transition">7-ELEVEN</button>
+                            <button type="button" onclick="aplicarChipBusqueda('SORIANA')" class="px-2 py-1 text-[10px] font-mono font-bold rounded bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition">SORIANA</button>
+                            <button type="button" onclick="aplicarChipBusqueda('BODEGA AURRERA')" class="px-2 py-1 text-[10px] font-mono font-bold rounded bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 transition">AURRERA</button>
+                            <button type="button" onclick="aplicarChipBusqueda('FARMACIA')" class="px-2 py-1 text-[10px] font-mono font-bold rounded bg-sky-500/15 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 transition">FARMACIA</button>
+                            <button type="button" onclick="aplicarChipBusqueda('ABARROTES')" class="px-2 py-1 text-[10px] font-mono font-bold rounded bg-purple-500/15 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30 transition">ABARROTES</button>
+                            <button type="button" onclick="aplicarChipBusqueda('ESCUELA')" class="px-2 py-1 text-[10px] font-mono font-bold rounded bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 transition">ESCUELA</button>
+                            <button type="button" onclick="aplicarChipBusqueda('HOSPITAL')" class="px-2 py-1 text-[10px] font-mono font-bold rounded bg-teal-500/15 hover:bg-teal-500/30 text-teal-300 border border-teal-500/30 transition">HOSPITAL</button>
+                            <button type="button" onclick="aplicarChipBusqueda('')" class="px-2 py-1 text-[10px] font-mono font-bold rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Todos</button>
+                        </div>
+                    </div>
+
+                    <!-- Filtro por Radio / Cercanía -->
+                    <div class="bg-cyber-bg border border-slate-800 rounded-xl p-2.5 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-bold text-cyber-amber uppercase tracking-wider flex items-center gap-1">
+                                <span>📡</span> Filtro por Radio / Cercanía
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="btnActivarAnclaMapa" onclick="alternarModoAnclaMapa()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-cyber-amber border border-cyber-amber/30 px-2 py-0.5 rounded font-mono transition">
+                                    📍 Fijar en mapa
+                                </button>
+                                <button type="button" onclick="limpiarAnclaRadio()" class="text-[10px] bg-slate-900 hover:bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded font-mono" title="Desactivar radio">✕</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-12 gap-2">
+                            <input type="text" id="inputAnclaCoords" onchange="aplicarAnclaDesdeTexto(this.value)" placeholder="Ej. 25.7767, -100.1865" class="col-span-7 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white font-mono focus:outline-none focus:border-cyber-amber">
+                            <select id="selectRadioCercania" onchange="if(window._munDataActivo) ejecutarBusquedaEnCache(false)" class="col-span-5 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-cyber-amber font-mono focus:outline-none">
+                                <option value="0">Sin límite</option>
+                                <option value="0.5">500 m</option>
+                                <option value="1">1 km</option>
+                                <option value="2">2 km</option>
+                                <option value="5">5 km</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Botón principal de búsqueda -->
+                    <button type="button" id="btnEjecutarBusquedaGeo" onclick="ejecutarBusquedaFirebase()" class="w-full bg-cyber-emerald hover:bg-emerald-400 text-slate-950 font-bold py-2.5 px-4 rounded-lg text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/10">
+                        <span>🔎</span> Consultar Municipio y Listar Negocios
+                    </button>
+
+                    <!-- Carrito de paradas seleccionadas -->
+                    <div class="bg-slate-900/90 border border-cyber-cyan/30 rounded-xl p-2.5 space-y-2">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="font-bold text-cyber-cyan flex items-center gap-1.5">
+                                <span>🛒</span> Carrito de Paradas Seleccionadas
+                            </span>
+                            <div class="flex items-center gap-2 font-mono">
+                                <b id="lblConteoCarrito" class="text-white">0</b>
+                                <button type="button" onclick="limpiarCarritoParadas()" class="text-[10px] text-rose-400 hover:underline">Vaciar</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" onclick="exportarCarritoAKml()" class="bg-slate-800 hover:bg-slate-700 text-cyber-cyan border border-cyber-cyan/30 font-bold py-1.5 px-2 rounded-lg text-[10px] transition">
+                                📄 .KML
+                            </button>
+                            <button type="button" onclick="exportarCarritoAXlsx()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 font-bold py-1.5 px-2 rounded-lg text-[10px] transition">
+                                📊 .XLSX
+                            </button>
+                            <button type="button" onclick="enviarCarritoAFabricador()" class="bg-cyber-purple/20 hover:bg-cyber-purple/35 text-purple-200 border border-cyber-purple/40 font-bold py-1.5 px-2 rounded-lg text-[10px] transition">
+                                ✨ A Modo 2
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- EXPORTACIÓN KML RÁPIDA -->
                 <div class="pt-3 border-t border-cyber-border">
                     <button onclick="exportarCoordenadasAKml()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-bold py-2 px-3 rounded-lg text-[11px] transition flex items-center justify-center gap-1.5">
@@ -321,6 +435,7 @@
                         </h2>
                         <span id="badgeConteoMapa" class="text-[10px] font-mono text-cyber-cyan bg-slate-900 border border-slate-700 px-2 py-0.5 rounded">0 puntos</span>
                     </div>
+                    <span id="lblHintMapa" class="text-[10px] font-mono text-slate-400"></span>
                 </div>
 
                 <div id="mapaVerificador" class="flex-1 shadow-inner"></div>
@@ -331,7 +446,7 @@
         <!-- TABLA ADMINISTRATIVA Y RESULTADOS -->
         <div class="bg-cyber-card border border-cyber-border rounded-xl p-5 space-y-4">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-cyber-border pb-3">
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-3 flex-wrap">
                     <h2 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
                         <span>📋</span> Muestreo de Registros en Memoria
                     </h2>
@@ -343,22 +458,25 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto custom-scrollbar max-h-[360px]">
+            <div class="overflow-x-auto custom-scrollbar max-h-[380px]">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead class="bg-cyber-bg sticky top-0 border-b border-cyber-border text-slate-400 z-10">
                         <tr>
-                            <th class="p-2.5">ID / Ruta</th>
+                            <th class="p-2.5 w-8 text-center">
+                                <input type="checkbox" id="chkSeleccionarTodosTabla" onchange="alternarSeleccionTodosTabla(this.checked)" title="Seleccionar / deseleccionar visibles" class="rounded border-slate-700 bg-slate-900 text-cyber-cyan">
+                            </th>
+                            <th class="p-2.5">ID / Ruta / Dist.</th>
                             <th class="p-2.5">Establecimiento / Referencia</th>
                             <th class="p-2.5">Colonia / Horarios</th>
                             <th class="p-2.5">Municipio</th>
                             <th class="p-2.5 font-mono">Coordenadas</th>
-                            <th class="p-2.5 text-center">Foco</th>
+                            <th class="p-2.5 text-center">Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="tbodyPuntos" class="divide-y divide-cyber-border/40 font-sans text-slate-300">
                         <tr>
-                            <td colspan="6" class="p-8 text-center text-slate-500 font-mono">
-                                Sin datos activos. Carga un archivo CSV, XLS o XLSX para iniciar.
+                            <td colspan="7" class="p-8 text-center text-slate-500 font-mono">
+                                Sin datos activos. Carga un archivo CSV, XLS/XLSX o usa el Modo 3 (Buscador).
                             </td>
                         </tr>
                     </tbody>
@@ -368,7 +486,7 @@
 
     </div>
 
-    <!-- SCRIPT PRINCIPAL CON BÓVEDA IA, SHEETJS (.XLS/.XLSX) Y WEB WORKER CON ÍNDICE DE SALUD -->
+    <!-- SCRIPT PRINCIPAL -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
@@ -440,6 +558,16 @@
         let cancelacionSolicitada = false;
         let contadorTotalInyectados = 0;
 
+        // Variables Modo 3: Buscador Inteligente, Caché, Radio y Carrito
+        const cacheMunicipiosGeo = {};
+        window._munDataActivo = null;
+        let estadoCacheKeyActivo = "";
+        let municipioCacheKeyActivo = "";
+        let carritoParadasMap = new Map();
+        let modoAnclaActivo = false;
+        let puntoAncla = null; // { lat, lng }
+        let anclaLayerGroup = null;
+
         // Exposición global
         window.seleccionarModoOperacion = seleccionarModoOperacion;
         window.cambiarEstadoActivo = cambiarEstadoActivo;
@@ -462,6 +590,23 @@
         window.cambiarHojaExcelFabricador = cambiarHojaExcelFabricador;
         window.ejecutarFabricacionKmlConGemini = ejecutarFabricacionKmlConGemini;
         window.descargarArchivoFabricado = descargarArchivoFabricado;
+
+        // Exposición global Modo 3
+        window.cargarMunicipiosDisponiblesFirebase = cargarMunicipiosDisponiblesFirebase;
+        window.onSeleccionMunicipioBuscador = onSeleccionMunicipioBuscador;
+        window.ejecutarBusquedaFirebase = ejecutarBusquedaFirebase;
+        window.ejecutarBusquedaEnCache = ejecutarBusquedaEnCache;
+        window.aplicarChipBusqueda = aplicarChipBusqueda;
+        window.alternarModoAnclaMapa = alternarModoAnclaMapa;
+        window.aplicarAnclaDesdeTexto = aplicarAnclaDesdeTexto;
+        window.limpiarAnclaRadio = limpiarAnclaRadio;
+        window.toggleParadaCarrito = toggleParadaCarrito;
+        window.alternarSeleccionTodosTabla = alternarSeleccionTodosTabla;
+        window.limpiarCarritoParadas = limpiarCarritoParadas;
+        window.exportarCarritoAKml = exportarCarritoAKml;
+        window.exportarCarritoAXlsx = exportarCarritoAXlsx;
+        window.enviarCarritoAFabricador = enviarCarritoAFabricador;
+        window.copiarCoordenada = copiarCoordenada;
 
         document.addEventListener("DOMContentLoaded", async () => {
             inicializarMapaLeaflet();
@@ -500,21 +645,41 @@
                 .replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
         }
 
+        function normalizarTextoBusqueda(str) {
+            return String(str || "")
+                .toLowerCase()
+                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .trim();
+        }
+
         function inicializarMapaLeaflet() {
             mapaObj = L.map('mapaVerificador', { zoomControl: true, attributionControl: false }).setView([25.6866, -100.3161], 11);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(mapaObj);
             markersGroup = L.featureGroup().addTo(mapaObj);
+            anclaLayerGroup = L.featureGroup().addTo(mapaObj);
+
+            mapaObj.on('click', (e) => {
+                if (!modoAnclaActivo) return;
+                fijarPuntoAncla(e.latlng.lat, e.latlng.lng);
+                modoAnclaActivo = false;
+                actualizarBotonAnclaUI();
+            });
         }
 
         function poblarSelectEstados() {
             const select = document.getElementById("selectEstadoCatalogo");
+            const selectBusc = document.getElementById("selectEstadoBuscador");
             select.innerHTML = "";
+            selectBusc.innerHTML = "";
             ENTIDADES_FEDERATIVAS.forEach(ent => {
                 const opt = document.createElement("option");
                 opt.value = ent.key;
                 opt.textContent = ent.nombre;
                 if (ent.key === "nuevo_leon") opt.selected = true;
                 select.appendChild(opt);
+
+                const opt2 = opt.cloneNode(true);
+                selectBusc.appendChild(opt2);
             });
         }
 
@@ -595,24 +760,39 @@
         function seleccionarModoOperacion(modo) {
             const btnGeo = document.getElementById("btnModoGeocatalogo");
             const btnFab = document.getElementById("btnModoFabricadorKml");
+            const btnBusc = document.getElementById("btnModoBuscadorGeo");
             const secGeo = document.getElementById("seccionModoGeocatalogo");
             const secFab = document.getElementById("seccionModoFabricadorKml");
+            const secBusc = document.getElementById("seccionModoBuscadorGeo");
             const lblDestino = document.getElementById("lblDestinoFirebase");
+
+            const inactiveCls = "px-3.5 py-1.5 text-xs font-bold rounded-md transition text-slate-400 hover:text-white";
+            btnGeo.className = inactiveCls;
+            btnFab.className = inactiveCls;
+            btnBusc.className = inactiveCls;
+            secGeo.classList.add("hidden");
+            secFab.classList.add("hidden");
+            secBusc.classList.add("hidden");
 
             if (modo === 'GEOCATALOGO') {
                 btnGeo.className = "px-3.5 py-1.5 text-xs font-bold rounded-md transition bg-cyber-cyan text-slate-950 shadow";
-                btnFab.className = "px-3.5 py-1.5 text-xs font-bold rounded-md transition text-slate-400 hover:text-white";
                 secGeo.classList.remove("hidden");
-                secFab.classList.add("hidden");
                 lblDestino.innerText = `/geocodigos_maestros/${estadoActualKey}/{municipio}/`;
                 lblDestino.className = "text-cyber-cyan font-bold";
-            } else {
+            } else if (modo === 'FABRICADOR_KML') {
                 btnFab.className = "px-3.5 py-1.5 text-xs font-bold rounded-md transition bg-cyber-purple text-white shadow";
-                btnGeo.className = "px-3.5 py-1.5 text-xs font-bold rounded-md transition text-slate-400 hover:text-white";
                 secFab.classList.remove("hidden");
-                secGeo.classList.add("hidden");
                 lblDestino.innerText = "Generador KML/KMZ Maestro (Excel / CSV)";
                 lblDestino.className = "text-cyber-purple font-bold";
+            } else {
+                btnBusc.className = "px-3.5 py-1.5 text-xs font-bold rounded-md transition bg-cyber-emerald text-slate-950 shadow";
+                secBusc.classList.remove("hidden");
+                lblDestino.innerText = `Consulta: /geocodigos_maestros/{estado}/{municipio}/`;
+                lblDestino.className = "text-cyber-emerald font-bold";
+                const estBusc = document.getElementById("selectEstadoBuscador").value;
+                if (document.getElementById("selectMunicipioBuscador").options.length <= 1) {
+                    cargarMunicipiosDisponiblesFirebase(estBusc);
+                }
             }
         }
 
@@ -673,7 +853,7 @@
         }
 
         // =========================================================================
-        // WEB WORKER MULTI-HILO CON ÍNDICE DE SALUD TERRITORIAL (TOQUE MAESTRO)
+        // WEB WORKER MULTI-HILO CON ÍNDICE DE SALUD TERRITORIAL
         // =========================================================================
         const workerScript = `
             self.onmessage = function(e) {
@@ -824,6 +1004,7 @@
                                 clave: fingerprint,
                                 referenciaOriginal: nom,
                                 colonia: col,
+                                calle,
                                 municipio: munRaw,
                                 coordenadas: \`\${lat.toFixed(6)}, \${lng.toFixed(6)}\`,
                                 lat, lng
@@ -932,6 +1113,7 @@
                 document.getElementById("btnIniciarInyeccion").innerText = "Limpiando previos...";
                 for (const mun of checks) {
                     await fetch(`${RTDB_BASE}/geocodigos_maestros/${estadoActualKey}/${mun}.json`, { method: "DELETE" });
+                    delete cacheMunicipiosGeo[`${estadoActualKey}__${mun}`];
                 }
             }
 
@@ -1017,7 +1199,10 @@
             if (!mun) return alert("Selecciona un municipio para borrar.");
             if (!confirm(`¿Eliminar por completo "${mun.toUpperCase()}" en ${estadoActualKey.toUpperCase()}?`)) return;
             const res = await fetch(`${RTDB_BASE}/geocodigos_maestros/${estadoActualKey}/${mun}.json`, { method: "DELETE" });
-            if (res.ok) alert(`✅ Municipio "${mun.toUpperCase()}" eliminado.`);
+            if (res.ok) {
+                delete cacheMunicipiosGeo[`${estadoActualKey}__${mun}`];
+                alert(`✅ Municipio "${mun.toUpperCase()}" eliminado.`);
+            }
         }
 
         async function ejecutarBorradoEstadoCompleto() {
@@ -1043,7 +1228,6 @@ Cantoral - Apodaca,CENTRO APODACA FIRST CASH,Apodaca,06:28,14:28,21:58,25.776709
             const refKey = normalizarClaveGuion(parada.referenciaOriginal || "punto");
 
             try {
-                // Ruta alineada con /geocodigos_maestros/{estado}/{municipio}/{id}
                 const snapMun = await get(ref(db, `geocodigos_maestros/${estKey}/${munKey}`));
                 if (snapMun.exists()) {
                     const entries = Object.values(snapMun.val());
@@ -1217,43 +1401,399 @@ ${tabla}`;
         }
 
         // =========================================================================
-        // MAPA, TABLA Y EXPORTACIÓN KML CORREGIDA
+        // MODO 3: BUSCADOR INTELIGENTE EN GEOCATÁLOGO FIREBASE (5 MEJORAS)
         // =========================================================================
-        function renderizarTablaYMapa() {
+        async function cargarMunicipiosDisponiblesFirebase(estadoKey) {
+            const selMun = document.getElementById("selectMunicipioBuscador");
+            const lblCob = document.getElementById("lblCoberturaBuscador");
+            selMun.innerHTML = '<option value="">⏳ Consultando Firebase...</option>';
+            lblCob.innerHTML = `<span class="text-cyber-cyan animate-pulse">Leyendo municipios inyectados en ${estadoKey.toUpperCase()}...</span>`;
+
+            const ent = ENTIDADES_FEDERATIVAS.find(e => e.key === estadoKey);
+            if (ent && mapaObj) mapaObj.flyTo([ent.lat, ent.lng], 10);
+
+            try {
+                const res = await fetch(`${RTDB_BASE}/geocodigos_maestros/${estadoKey}.json?shallow=true`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (!data || typeof data !== "object") {
+                    selMun.innerHTML = '<option value="">-- Sin municipios cargados --</option>';
+                    lblCob.innerHTML = `<span class="text-amber-400">⚠️ Aún no hay datos inyectados para ${estadoKey.toUpperCase()}.</span>`;
+                    return;
+                }
+                const municipios = Object.keys(data).sort();
+                selMun.innerHTML = '<option value="">-- Selecciona Municipio --</option>';
+                municipios.forEach(mKey => {
+                    const label = mKey.replace(/_/g, ' ').toUpperCase();
+                    selMun.innerHTML += `<option value="${escapeHtml(mKey)}">${escapeHtml(label)}</option>`;
+                });
+                lblCob.innerHTML = `<span class="text-emerald-400">✅ Cobertura real: <b>${municipios.length}</b> municipio(s) listo(s) en ${estadoKey.toUpperCase()}.</span>`;
+            } catch (err) {
+                selMun.innerHTML = '<option value="">-- Error al consultar --</option>';
+                lblCob.innerHTML = `<span class="text-rose-400">❌ Error: ${escapeHtml(err.message)}</span>`;
+            }
+        }
+
+        function onSeleccionMunicipioBuscador() {
+            const estKey = document.getElementById("selectEstadoBuscador").value;
+            const munKey = document.getElementById("selectMunicipioBuscador").value;
+            const cacheId = `${estKey}__${munKey}`;
+            const badge = document.getElementById("badgeCacheBuscador");
+
+            if (munKey && cacheMunicipiosGeo[cacheId]) {
+                window._munDataActivo = cacheMunicipiosGeo[cacheId];
+                estadoCacheKeyActivo = estKey;
+                municipioCacheKeyActivo = munKey;
+                badge.innerText = `Caché: ${window._munDataActivo.length.toLocaleString()} regs (${munKey.toUpperCase()})`;
+                badge.className = "text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 px-2 py-0.5 rounded font-mono";
+                ejecutarBusquedaEnCache(false);
+            } else {
+                window._munDataActivo = null;
+                badge.innerText = munKey ? "Pendiente de descarga" : "Caché: Vacía";
+                badge.className = "text-[10px] bg-slate-900 text-slate-400 border border-slate-700 px-2 py-0.5 rounded font-mono";
+            }
+        }
+
+        async function ejecutarBusquedaFirebase() {
+            const estKey = document.getElementById("selectEstadoBuscador").value;
+            const munKey = document.getElementById("selectMunicipioBuscador").value;
+            if (!munKey) return alert("⚠️ Selecciona un municipio inyectado primero.");
+
+            const cacheId = `${estKey}__${munKey}`;
+            const btn = document.getElementById("btnEjecutarBusquedaGeo");
+            const badge = document.getElementById("badgeCacheBuscador");
+
+            if (cacheMunicipiosGeo[cacheId]) {
+                window._munDataActivo = cacheMunicipiosGeo[cacheId];
+                estadoCacheKeyActivo = estKey;
+                municipioCacheKeyActivo = munKey;
+                ejecutarBusquedaEnCache(true);
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = `<span>⏳</span> Descargando catálogo de ${munKey.toUpperCase()}...`;
+
+            try {
+                const snap = await get(ref(db, `geocodigos_maestros/${estKey}/${munKey}`));
+                if (!snap.exists()) {
+                    alert("No se encontraron registros en ese municipio.");
+                    return;
+                }
+                const raw = snap.val();
+                const lista = Object.entries(raw)
+                    .map(([k, v]) => ({
+                        clave: k,
+                        nom: v?.nom || "Establecimiento",
+                        col: v?.col || "",
+                        cal: v?.cal || "",
+                        mun: v?.mun || munKey.replace(/_/g, ' ').toUpperCase(),
+                        lat: parseFloat(v?.lat),
+                        lng: parseFloat(v?.lng)
+                    }))
+                    .filter(item => !isNaN(item.lat) && !isNaN(item.lng));
+
+                cacheMunicipiosGeo[cacheId] = lista;
+                window._munDataActivo = lista;
+                estadoCacheKeyActivo = estKey;
+                municipioCacheKeyActivo = munKey;
+
+                badge.innerText = `Caché: ${lista.length.toLocaleString()} regs (${munKey.toUpperCase()})`;
+                badge.className = "text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 px-2 py-0.5 rounded font-mono";
+
+                ejecutarBusquedaEnCache(true);
+            } catch (err) {
+                alert("Error consultando Firebase: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<span>🔎</span> Consultar Municipio y Listar Negocios`;
+            }
+        }
+
+        function aplicarChipBusqueda(texto) {
+            document.getElementById("inputBusquedaNegocio").value = texto;
+            if (window._munDataActivo) {
+                ejecutarBusquedaEnCache(true);
+            } else {
+                const munKey = document.getElementById("selectMunicipioBuscador").value;
+                if (munKey) ejecutarBusquedaFirebase();
+                else alert("Selecciona primero un Estado y Municipio para buscar " + (texto || "todos") + ".");
+            }
+        }
+
+        function distanciaHaversineKm(lat1, lng1, lat2, lng2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLng = (lng2 - lng1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) ** 2 +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLng / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function alternarModoAnclaMapa() {
+            modoAnclaActivo = !modoAnclaActivo;
+            actualizarBotonAnclaUI();
+        }
+
+        function actualizarBotonAnclaUI() {
+            const btn = document.getElementById("btnActivarAnclaMapa");
+            const hint = document.getElementById("lblHintMapa");
+            if (modoAnclaActivo) {
+                btn.className = "text-[10px] bg-cyber-amber text-slate-950 font-bold px-2 py-0.5 rounded font-mono transition animate-pulse";
+                btn.innerText = "Clic en mapa...";
+                hint.innerText = "Haz clic en el mapa para fijar el centro del radio";
+            } else {
+                btn.className = "text-[10px] bg-slate-800 hover:bg-slate-700 text-cyber-amber border border-cyber-amber/30 px-2 py-0.5 rounded font-mono transition";
+                btn.innerText = "📍 Fijar en mapa";
+                hint.innerText = "";
+            }
+        }
+
+        function aplicarAnclaDesdeTexto(val) {
+            const parts = String(val || "").split(",").map(s => parseFloat(s.trim()));
+            if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+                fijarPuntoAncla(parts[0], parts[1]);
+            }
+        }
+
+        function fijarPuntoAncla(lat, lng) {
+            puntoAncla = { lat, lng };
+            document.getElementById("inputAnclaCoords").value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+            dibujarAnclaYRadio();
+            if (window._munDataActivo) ejecutarBusquedaEnCache(false);
+        }
+
+        function limpiarAnclaRadio() {
+            puntoAncla = null;
+            modoAnclaActivo = false;
+            actualizarBotonAnclaUI();
+            document.getElementById("inputAnclaCoords").value = "";
+            document.getElementById("selectRadioCercania").value = "0";
+            if (anclaLayerGroup) anclaLayerGroup.clearLayers();
+            if (window._munDataActivo) ejecutarBusquedaEnCache(false);
+        }
+
+        function dibujarAnclaYRadio() {
+            if (!anclaLayerGroup) return;
+            anclaLayerGroup.clearLayers();
+            if (!puntoAncla) return;
+
+            const radioKm = parseFloat(document.getElementById("selectRadioCercania").value) || 0;
+            L.circleMarker([puntoAncla.lat, puntoAncla.lng], {
+                radius: 7,
+                color: '#f59e0b',
+                fillColor: '#f59e0b',
+                fillOpacity: 0.9,
+                weight: 2
+            }).bindPopup(`<b>📍 Punto Ancla</b><br><span class="font-mono text-xs">${puntoAncla.lat.toFixed(6)}, ${puntoAncla.lng.toFixed(6)}</span>`)
+              .addTo(anclaLayerGroup);
+
+            if (radioKm > 0) {
+                L.circle([puntoAncla.lat, puntoAncla.lng], {
+                    radius: radioKm * 1000,
+                    color: '#f59e0b',
+                    fillColor: '#f59e0b',
+                    fillOpacity: 0.08,
+                    weight: 1.5,
+                    dashArray: '6, 6'
+                }).addTo(anclaLayerGroup);
+            }
+        }
+
+        function ejecutarBusquedaEnCache(fitMapa) {
+            if (!window._munDataActivo) return;
+            const qNom = normalizarTextoBusqueda(document.getElementById("inputBusquedaNegocio").value);
+            const qCol = normalizarTextoBusqueda(document.getElementById("inputBusquedaColonia").value);
+            const radioKm = parseFloat(document.getElementById("selectRadioCercania").value) || 0;
+
+            dibujarAnclaYRadio();
+
+            let resultados = [];
+            for (const item of window._munDataActivo) {
+                if (qNom) {
+                    const txtNom = normalizarTextoBusqueda(`${item.nom} ${item.cal}`);
+                    if (!txtNom.includes(qNom)) continue;
+                }
+                if (qCol) {
+                    const txtCol = normalizarTextoBusqueda(`${item.col} ${item.cal}`);
+                    if (!txtCol.includes(qCol)) continue;
+                }
+
+                let distKm = null;
+                if (puntoAncla) {
+                    distKm = distanciaHaversineKm(puntoAncla.lat, puntoAncla.lng, item.lat, item.lng);
+                    if (radioKm > 0 && distKm > radioKm) continue;
+                }
+
+                resultados.push({
+                    clave: item.clave,
+                    rutaNombre: distKm !== null ? `${distKm.toFixed(2)} km` : item.clave.slice(0, 12),
+                    referenciaOriginal: item.nom,
+                    colonia: item.col || item.cal || "-",
+                    calle: item.cal || "",
+                    municipio: item.mun,
+                    coordenadas: `${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}`,
+                    lat: item.lat,
+                    lng: item.lng,
+                    distKm
+                });
+            }
+
+            if (puntoAncla) {
+                resultados.sort((a, b) => (a.distKm ?? 9999) - (b.distKm ?? 9999));
+            }
+
+            const MAX_RENDER = 300;
+            const totalMatch = resultados.length;
+            vistaPreviaPuntos = resultados.slice(0, MAX_RENDER);
+            renderizarTablaYMapa(fitMapa);
+
+            const lblFiltro = document.getElementById("badgeFiltroResultados");
+            if (totalMatch > MAX_RENDER) {
+                lblFiltro.innerText = `${totalMatch.toLocaleString()} encontrados (mostrando primeros ${MAX_RENDER})`;
+            } else {
+                lblFiltro.innerText = `${totalMatch.toLocaleString()} encontrados`;
+            }
+        }
+
+        // Carrito de Paradas Seleccionadas
+        function toggleParadaCarrito(clave, checked) {
+            if (checked) {
+                const item = vistaPreviaPuntos.find(p => p.clave === clave);
+                if (item) carritoParadasMap.set(clave, item);
+            } else {
+                carritoParadasMap.delete(clave);
+            }
+            actualizarContadorCarrito();
+        }
+
+        function alternarSeleccionTodosTabla(marcar) {
+            document.querySelectorAll(".chk-fila-parada").forEach(chk => {
+                if (chk.closest("tr").style.display === "none") return;
+                chk.checked = marcar;
+                toggleParadaCarrito(chk.dataset.clave, marcar);
+            });
+        }
+
+        function actualizarContadorCarrito() {
+            document.getElementById("lblConteoCarrito").innerText = carritoParadasMap.size;
+        }
+
+        function limpiarCarritoParadas() {
+            carritoParadasMap.clear();
+            document.getElementById("chkSeleccionarTodosTabla").checked = false;
+            document.querySelectorAll(".chk-fila-parada").forEach(c => c.checked = false);
+            actualizarContadorCarrito();
+        }
+
+        function exportarCarritoAKml() {
+            if (carritoParadasMap.size === 0) return alert("⚠️ Marca al menos un negocio en la tabla para agregarlo al carrito.");
+            const items = Array.from(carritoParadasMap.values());
+            let kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>Seleccion_Paradas_${municipioCacheKeyActivo.toUpperCase() || 'GEO'}</name>\n`;
+            items.forEach(r => {
+                kml += `    <Placemark>\n      <name>${escapeXml(r.referenciaOriginal)}</name>\n      <description>Colonia: ${escapeXml(r.colonia || '-')} | Municipio: ${escapeXml(r.municipio || '')}</description>\n      <Point><coordinates>${r.lng},${r.lat},0</coordinates></Point>\n    </Placemark>\n`;
+            });
+            kml += `  </Document>\n</kml>`;
+            const blob = new Blob([kml], { type: "application/vnd.google-earth.kml+xml;charset=utf-8" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `Paradas_Seleccion_${(municipioCacheKeyActivo || 'MX').toUpperCase()}.kml`;
+            a.click();
+        }
+
+        function exportarCarritoAXlsx() {
+            if (carritoParadasMap.size === 0) return alert("⚠️ Marca al menos un negocio en la tabla para exportarlo a Excel.");
+            const rows = Array.from(carritoParadasMap.values()).map((r, i) => ({
+                "#": i + 1,
+                "Establecimiento": r.referenciaOriginal,
+                "Colonia / Referencia": r.colonia,
+                "Municipio": r.municipio,
+                "Latitud": r.lat,
+                "Longitud": r.lng,
+                "Google Maps": `https://www.google.com/maps?q=${r.lat},${r.lng}`
+            }));
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Paradas");
+            XLSX.writeFile(wb, `Paradas_Seleccion_${(municipioCacheKeyActivo || 'MX').toUpperCase()}.xlsx`);
+        }
+
+        function enviarCarritoAFabricador() {
+            if (carritoParadasMap.size === 0) return alert("⚠️ Marca al menos un negocio en la tabla para enviarlo al Modo 2.");
+            const items = Array.from(carritoParadasMap.values());
+            let csv = "Ruta,Parada,Municipio,Día,Tarde,Noche,Latitud,Longitud\n";
+            items.forEach(r => {
+                const nom = String(r.referenciaOriginal || "").replace(/,/g, " ");
+                const mun = String(r.municipio || "General").replace(/,/g, " ");
+                csv += `Ruta Seleccionada,${nom},${mun},06:00,14:00,22:00,${r.lat.toFixed(6)},${r.lng.toFixed(6)}\n`;
+            });
+            document.getElementById("txtContenidoCsvFabricador").value = csv;
+            seleccionarModoOperacion('FABRICADOR_KML');
+            alert(`✅ Se enviaron ${items.length} parada(s) al editor del Modo 2 (Fabricador KML).`);
+        }
+
+        function copiarCoordenada(lat, lng) {
+            const txt = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+            navigator.clipboard?.writeText(txt).then(() => {
+                const lbl = document.getElementById("lblHintMapa");
+                if (lbl) {
+                    lbl.innerText = `📋 Copiado: ${txt}`;
+                    setTimeout(() => { if (!modoAnclaActivo) lbl.innerText = ""; }, 2000);
+                }
+            }).catch(() => prompt("Copia la coordenada:", txt));
+        }
+
+        // =========================================================================
+        // MAPA, TABLA Y EXPORTACIÓN KML
+        // =========================================================================
+        function renderizarTablaYMapa(fitMapa = true) {
             const tbody = document.getElementById("tbodyPuntos");
             tbody.innerHTML = "";
             markersGroup.clearLayers();
             document.getElementById("badgeFiltroResultados").innerText = `${vistaPreviaPuntos.length} en vista previa`;
             document.getElementById("badgeConteoMapa").innerText = `${vistaPreviaPuntos.length} puntos`;
+            document.getElementById("chkSeleccionarTodosTabla").checked = false;
 
             if (vistaPreviaPuntos.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-500 font-mono">Sin datos en vista previa.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-500 font-mono">Sin datos en vista previa.</td></tr>';
                 return;
             }
 
             const bounds = [];
             const fragment = document.createDocumentFragment();
             vistaPreviaPuntos.forEach((item, idx) => {
+                const claveSafe = item.clave || `p_${idx}`;
+                item.clave = claveSafe;
+                const isSelected = carritoParadasMap.has(claveSafe);
+
                 if (!isNaN(item.lat) && !isNaN(item.lng)) {
                     bounds.push([item.lat, item.lng]);
-                    L.marker([item.lat, item.lng], { icon: crearIconoLagrimaGPS(idx + 1, '#0284c7') })
-                        .bindPopup(`<b>${escapeHtml(item.referenciaOriginal)}</b><br><span class="text-xs text-amber-400">${escapeHtml(item.colonia || '')}</span><br><span class="text-xs text-cyber-cyan font-mono">${item.lat}, ${item.lng}</span>`)
+                    L.marker([item.lat, item.lng], { icon: crearIconoLagrimaGPS(idx + 1, isSelected ? '#10b981' : '#0284c7') })
+                        .bindPopup(`<b>${escapeHtml(item.referenciaOriginal)}</b><br><span class="text-xs text-amber-400">${escapeHtml(item.colonia || '')}</span><br><span class="text-xs text-cyber-cyan font-mono">${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}</span>`)
                         .addTo(markersGroup);
                 }
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-800/40 border-b border-cyber-border/40 text-slate-300";
                 tr.innerHTML = `
+                    <td class="p-2.5 text-center">
+                        <input type="checkbox" data-clave="${escapeHtml(claveSafe)}" ${isSelected ? 'checked' : ''} onchange="toggleParadaCarrito(this.dataset.clave, this.checked)" class="chk-fila-parada rounded border-slate-700 bg-slate-900 text-cyber-cyan">
+                    </td>
                     <td class="p-2.5 font-mono text-[10px] text-slate-400">${escapeHtml(item.rutaNombre || item.clave || ('#' + (idx + 1)))}</td>
                     <td class="p-2.5 font-semibold text-white">${escapeHtml(item.referenciaOriginal || '')}</td>
                     <td class="p-2.5 text-amber-300 font-mono text-[11px]">${escapeHtml(item.colonia || '-')}</td>
                     <td class="p-2.5 text-cyber-cyan">${escapeHtml(item.municipio || 'General')}</td>
                     <td class="p-2.5 font-mono text-emerald-400">${escapeHtml(item.coordenadas || '')}</td>
-                    <td class="p-2.5 text-center"><button onclick="centrarCoordenadaEnMapa(${item.lat}, ${item.lng})" class="bg-cyan-950 border border-cyan-500/50 text-cyber-cyan px-2 py-0.5 rounded text-xs">🎯</button></td>
+                    <td class="p-2.5 text-center whitespace-nowrap space-x-1">
+                        <button onclick="centrarCoordenadaEnMapa(${item.lat}, ${item.lng})" title="Centrar en mapa" class="bg-cyan-950 hover:bg-cyan-900 border border-cyan-500/50 text-cyber-cyan px-1.5 py-0.5 rounded text-[11px]">🎯</button>
+                        <button onclick="copiarCoordenada(${item.lat}, ${item.lng})" title="Copiar lat, lng" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-1.5 py-0.5 rounded text-[11px]">📋</button>
+                        <a href="https://www.google.com/maps?q=${item.lat},${item.lng}" target="_blank" title="Abrir en Google Maps" class="inline-block bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 px-1.5 py-0.5 rounded text-[11px]">🗺️</a>
+                    </td>
                 `;
                 fragment.appendChild(tr);
             });
             tbody.appendChild(fragment);
-            if (bounds.length > 0) mapaObj.fitBounds(bounds, { padding: [30, 30] });
+            if (fitMapa && bounds.length > 0) mapaObj.fitBounds(bounds, { padding: [30, 30] });
         }
 
         function crearIconoLagrimaGPS(num, colorHex) {
@@ -1298,6 +1838,8 @@ ${tabla}`;
             rutasFabricadas = [];
             kmlFabricadoGenerado = "";
             markersGroup.clearLayers();
+            limpiarAnclaRadio();
+            limpiarCarritoParadas();
             document.getElementById("boxAccionesSalidaFabricador")?.classList.add("hidden");
             document.getElementById("lblProgresoFabricador")?.classList.add("hidden");
             document.getElementById("panelSaludTerritorial")?.classList.add("hidden");
