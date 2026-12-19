@@ -75,9 +75,9 @@
             <div>
                 <h1 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
                     <span class="text-cyber-cyan">🛰️</span> Radar Territorial & Fabricador KML/KMZ IA
-                    <span class="text-xs bg-cyber-cyan/20 text-cyber-cyan px-2 py-0.5 rounded border border-cyber-cyan/40 font-mono">v19.0 Clean-Master</span>
+                    <span class="text-xs bg-cyber-cyan/20 text-cyber-cyan px-2 py-0.5 rounded border border-cyber-cyan/40 font-mono">v19.1 Turbo-Clean</span>
                 </h1>
-                <p class="text-xs text-slate-400 mt-1">Cantera territorial DENUE/INEGI (.csv, .xls, .xlsx), sanitizador total en Firebase, caché IndexedDB ultra-rápida y fabricante KML/KMZ IA.</p>
+                <p class="text-xs text-slate-400 mt-1">Cantera territorial DENUE/INEGI (.csv, .xls, .xlsx), sanitizador turbo en paralelo para Firebase, caché IndexedDB ultra-rápida y fabricante KML/KMZ IA.</p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
                 <span id="badgeBovedaIA" class="bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-mono px-2.5 py-1.5 rounded-xl font-bold">
@@ -210,7 +210,7 @@
                         </div>
                     </div>
 
-                    <!-- ZONA DE GESTIÓN EN SERVIDOR Y ELIMINACIÓN QUIRÚRGICA / TOTAL -->
+                    <!-- ZONA DE GESTIÓN EN SERVIDOR Y ELIMINACIÓN QUIRÚRGICA / TURBO -->
                     <div class="pt-3 border-t border-cyber-border space-y-2.5">
                         <div class="flex items-center justify-between">
                             <span class="text-[10px] font-bold text-rose-400 uppercase tracking-wider">Zona de Gestión y Eliminación en Servidor</span>
@@ -235,7 +235,7 @@
                             </button>
                         </div>
                         <button onclick="ejecutarSanitizadorTotalMaestro()" class="w-full bg-red-950/70 hover:bg-red-900/70 text-red-200 border border-red-500/50 font-bold py-2 px-3 rounded-lg text-xs transition flex items-center justify-center gap-2">
-                            <span>☢️</span> Sanitizador Total: Borrar TODO /geocodigos_maestros
+                            <span>⚡</span> Sanitizador Turbo: Borrar TODO /geocodigos_maestros
                         </button>
                     </div>
                 </div>
@@ -1334,19 +1334,94 @@
         }
 
         async function ejecutarSanitizadorTotalMaestro() {
-            const confirmacion = prompt(`☢️ ATENCIÓN: Esto borrará TODOS los estados y municipios de /geocodigos_maestros en Firebase.\n\nEscribe "BORRAR TODO" para confirmar:`);
+            const confirmacion = prompt(
+                `⚡ SANITIZADOR TURBO: Esto borrará TODOS los estados y nodos de /geocodigos_maestros en paralelo por lotes.\n\nEscribe "BORRAR TODO" para confirmar:`
+            );
             if (confirmacion !== "BORRAR TODO") return alert("Operación cancelada.");
+
+            const lbl = document.getElementById("lblEstadoServidorModo1");
+            const btnSel = document.getElementById("selectBorrarMunicipio");
+            const t0 = performance.now();
+            let totalEliminados = 0;
+            let errores = 0;
+
             try {
-                const res = await fetch(`${RTDB_BASE}/geocodigos_maestros.json`, { method: "DELETE" });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (lbl) lbl.innerHTML = `<span class="text-amber-300 animate-pulse">🔍 Escaneando estados en /geocodigos_maestros...</span>`;
+                if (btnSel) btnSel.innerHTML = '<option value="">⏳ Sanitizando en modo turbo...</option>';
+
+                const resEst = await fetch(`${RTDB_BASE}/geocodigos_maestros.json?shallow=true`);
+                if (!resEst.ok) throw new Error(`HTTP ${resEst.status}`);
+                const dataEst = await resEst.json();
+
+                if (!dataEst || typeof dataEst !== "object") {
+                    if (lbl) lbl.innerHTML = `<span class="text-emerald-400">📭 /geocodigos_maestros ya está vacío.</span>`;
+                    await cargarMunicipiosServidorModo1(estadoActualKey);
+                    return alert("📭 /geocodigos_maestros ya está completamente vacío.");
+                }
+
+                const estados = Object.keys(dataEst).sort();
+                const CONCURRENCIA = 25;
+
+                for (const est of estados) {
+                    const resMun = await fetch(`${RTDB_BASE}/geocodigos_maestros/${est}.json?shallow=true`);
+                    if (!resMun.ok) { errores++; continue; }
+                    const dataMun = await resMun.json();
+
+                    if (!dataMun || typeof dataMun !== "object") {
+                        await fetch(`${RTDB_BASE}/geocodigos_maestros/${est}.json`, { method: "DELETE" });
+                        continue;
+                    }
+
+                    const municipios = Object.keys(dataMun);
+                    const totalEst = municipios.length;
+
+                    for (let i = 0; i < totalEst; i += CONCURRENCIA) {
+                        const bloque = municipios.slice(i, i + CONCURRENCIA);
+
+                        const patchNull = {};
+                        bloque.forEach(m => { patchNull[m] = null; });
+
+                        const patchRes = await fetch(`${RTDB_BASE}/geocodigos_maestros/${est}.json`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(patchNull)
+                        });
+
+                        if (patchRes.ok) {
+                            totalEliminados += bloque.length;
+                        } else {
+                            await Promise.all(bloque.map(async (mun) => {
+                                const delRes = await fetch(`${RTDB_BASE}/geocodigos_maestros/${est}/${mun}.json`, { method: "DELETE" });
+                                if (delRes.ok) {
+                                    totalEliminados++;
+                                } else {
+                                    errores++;
+                                }
+                            }));
+                        }
+
+                        const pct = Math.min(100, Math.round(((i + bloque.length) / totalEst) * 100));
+                        if (lbl) {
+                            lbl.innerHTML = `<span class="text-cyber-cyan">⚡ Limpiando <b>${est.toUpperCase()}</b>: ${Math.min(i + bloque.length, totalEst)}/${totalEst} (${pct}%)...</span>`;
+                        }
+                    }
+                }
+
                 await limpiarTodoIDB();
                 Object.keys(cacheMunicipiosGeo).forEach(k => delete cacheMunicipiosGeo[k]);
                 window._munDataActivo = null;
                 ejecutarSanitizacionCache();
                 await cargarMunicipiosServidorModo1(estadoActualKey);
                 document.getElementById("selectMunicipioBuscador").innerHTML = '<option value="">-- Sin municipios cargados --</option>';
-                alert("🧹 ¡Sanitización total completada! /geocodigos_maestros quedó completamente limpio.");
+
+                const seg = ((performance.now() - t0) / 1000).toFixed(1);
+                if (errores === 0) {
+                    alert(`🎉 ¡Sanitización Turbo completada en ${seg}s!\nSe eliminaron ${totalEliminados.toLocaleString()} nodos sin errores.`);
+                } else {
+                    alert(`⚠️ Sanitización finalizada en ${seg}s.\nEliminados: ${totalEliminados.toLocaleString()}\nCon error: ${errores}`);
+                }
             } catch (err) {
+                if (lbl) lbl.innerHTML = `<span class="text-rose-400">❌ Error: ${escapeHtml(err.message)}</span>`;
                 alert("❌ Error al sanitizar el maestro: " + err.message);
             }
         }
